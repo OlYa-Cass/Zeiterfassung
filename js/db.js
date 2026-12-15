@@ -1,0 +1,143 @@
+// Работа с IndexedDB — базой данных внутри браузера на телефоне.
+// IndexedDB старый и «событийный»: каждый запрос сообщает о результате через onsuccess/onerror.
+// Здесь мы оборачиваем это в Promise, чтобы дальше писать обычный async/await.
+
+let dbName = 'zeiterfassung';
+// Версия СТРУКТУРЫ базы (не приложения). Повышается только при изменении хранилищ,
+// и тогда в upgrade() добавляется новый шаг миграции. Старые шаги не трогаем никогда.
+const DB_VERSION = 1;
+
+let dbPromise = null;
+
+// Только для тестов: работать с отдельной базой, чтобы не задеть записи приложения.
+// Вызывать до первого обращения к базе.
+export function useDatabase(name) {
+  dbName = name;
+  dbPromise = null;
+}
+
+// Создание и обновление структуры. Браузер вызывает это, когда версия на телефоне меньше DB_VERSION.
+// oldVersion = 0 — базы ещё нет; шаги идут по порядку, поэтому телефон с любой старой версией
+// пройдёт все недостающие шаги, и данные сохранятся.
+function upgrade(db, oldVersion) {
+  if (oldVersion < 1) {
+    const segments = db.createObjectStore('segments', { keyPath: 'id', autoIncrement: true });
+    segments.createIndex('byDate', 'date');
+    db.createObjectStore('days', { keyPath: 'date' });
+  }
+  // if (oldVersion < 2) { ... } — так будет выглядеть следующая миграция
+}
+
+export function openDb() {
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open(dbName, DB_VERSION);
+      request.onupgradeneeded = (event) => upgrade(request.result, event.oldVersion);
+      request.onsuccess = () => {
+        const db = request.result;
+        // Если новая версия приложения в другой вкладке хочет обновить структуру,
+        // закрываем своё соединение, чтобы не мешать ей.
+        db.onversionchange = () => db.close();
+        resolve(db);
+      };
+      request.onerror = () => reject(request.error);
+    });
+  }
+  return dbPromise;
+}
+
+// Один запрос IndexedDB → Promise
+function done(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+// Транзакция: всё внутри work() записывается целиком или не записывается вовсе.
+// Например, «Старт» пишет и отрезок, и день — половинчатого состояния не будет.
+// Важно: внутри work() ждать (await) можно только запросы этой же транзакции,
+// иначе браузер решит, что работа окончена, и закроет транзакцию.
+async function transaction(storeNames, mode, work) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeNames, mode);
+    let result;
+    tx.oncomplete = () => resolve(result);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Транзакция отменена'));
+    work(tx).then(
+      (value) => { result = value; },
+      (error) => { tx.abort(); reject(error); }
+    );
+  });
+}
+
+const emptyDay = (date) => ({ date, closedAt: null, excused: false, note: '' });
+
+// Отрезки и запись дня за одну дату
+export function loadDay(date) {
+  return transaction(['segments', 'days'], 'readonly', async (tx) => {
+    const segments = await done(tx.objectStore('segments').index('byDate').getAll(date));
+    const day = (await done(tx.objectStore('days').get(date))) || emptyDay(date);
+    return { segments, day };
+  });
+}
+
+// Все отрезки и дни, сгруппированные по дате (для проверки незакрытых смен).
+// Записей немного (около тысячи в год), поэтому читаем всё разом.
+export function loadAll() {
+  return transaction(['segments', 'days'], 'readonly', async (tx) => {
+    const segments = await done(tx.objectStore('segments').getAll());
+    const days = await done(tx.objectStore('days').getAll());
+    const segmentsByDate = {};
+    for (const s of segments) (segmentsByDate[s.date] ||= []).push(s);
+    const daysByDate = {};
+    for (const d of days) daysByDate[d.date] = d;
+    return { segmentsByDate, daysByDate };
+  });
+}
+
+// «Старт» и «Закончить паузу»: новый рабочий отрезок; день снова открыт.
+export function startSegment(date, now) {
+  return transaction(['segments', 'days'], 'readwrite', async (tx) => {
+    const segments = tx.objectStore('segments');
+    // Защита: если отрезок уже идёт, второй не открываем
+    const existing = await done(segments.index('byDate').getAll(date));
+    if (existing.some((s) => s.end === null)) return;
+    const days = tx.objectStore('days');
+    const day = (await done(days.get(date))) || emptyDay(date);
+    day.closedAt = null;
+    await done(days.put(day));
+    await done(segments.add({ date, start: now, end: null, project: null, edited: null }));
+  });
+}
+
+// Закрыть открытый отрезок дня (если он есть). edited — пометка «исправлено» или null.
+async function closeOpenSegment(tx, date, end, edited) {
+  const store = tx.objectStore('segments');
+  const segments = await done(store.index('byDate').getAll(date));
+  const open = segments.find((s) => s.end === null);
+  if (open) {
+    open.end = end;
+    if (edited) open.edited = { at: edited, original: { start: open.start, end: null } };
+    await done(store.put(open));
+  }
+}
+
+// «Пауза»: рабочий отрезок заканчивается сейчас.
+export function pauseSegment(date, now) {
+  return transaction(['segments'], 'readwrite', (tx) => closeOpenSegment(tx, date, now, null));
+}
+
+// «Стоп» (и ответ на «Во сколько ты закончил?»): отрезок закрыт, день закрыт.
+// editedAt задан — время введено вручную, отрезок получает пометку «исправлено».
+export function closeDay(date, at, editedAt = null) {
+  return transaction(['segments', 'days'], 'readwrite', async (tx) => {
+    await closeOpenSegment(tx, date, at, editedAt);
+    const days = tx.objectStore('days');
+    const day = (await done(days.get(date))) || emptyDay(date);
+    day.closedAt = at;
+    await done(days.put(day));
+  });
+}

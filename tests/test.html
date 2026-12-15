@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Тесты Zeiterfassung</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 16px; }
+    .ok { color: green; } .fail { color: red; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <!-- Открывать локально: http://localhost:8092/tests/test.html
+       Тест базы работает с отдельной базой «zeiterfassung-test» и в конце стирает её.
+       Записи приложения (база «zeiterfassung») он не трогает.
+       На github.io тест базы не запускается (проверка адреса ниже). -->
+  <h1>Тесты</h1>
+  <p id="summary">Идут…</p>
+  <ul id="results"></ul>
+  <script type="module">
+    import * as M from '../js/model.js';
+
+    const results = document.getElementById('results');
+    let failed = 0;
+    let passed = 0;
+
+    function check(name, actual, expected) {
+      const ok = JSON.stringify(actual) === JSON.stringify(expected);
+      const li = document.createElement('li');
+      li.className = ok ? 'ok' : 'fail';
+      li.textContent = ok ? `✓ ${name}` : `✗ ${name}: получили ${JSON.stringify(actual)}, ждали ${JSON.stringify(expected)}`;
+      results.append(li);
+      if (ok) passed++; else failed++;
+    }
+
+    // Удобные моменты времени 16.12.2026
+    const D = '2026-12-16';
+    const t = (hhmm) => M.timeOnDate(D, hhmm);
+    const seg = (start, end) => ({ date: D, start: t(start), end: end ? t(end) : null, edited: null });
+    const day = (closedAt = null) => ({ date: D, closedAt: closedAt ? t(closedAt) : null });
+    const H = 3600000, MIN = 60000;
+
+    // ---- Даты и форматы ----
+    check('dateKey по местному времени, 00:30', M.dateKey(new Date(2026, 11, 17, 0, 30).getTime()), '2026-12-17');
+    check('dateKey 23:59', M.dateKey(new Date(2026, 11, 16, 23, 59).getTime()), '2026-12-16');
+    check('formatClock', M.formatClock(5025000), '01:23:45');
+    check('formatClock не уходит в минус', M.formatClock(-5), '00:00:00');
+    check('formatDuration часы и минуты', M.formatDuration(110 * MIN), '1 ч 50 мин');
+    check('formatDuration только минуты', M.formatDuration(5 * MIN + 59000), '5 мин');
+    check('formatDate', M.formatDate('2026-12-16'), '16.12.2026');
+    check('formatTime', M.formatTime(t('08:05')), '08:05');
+
+    // ---- Состояния ----
+    check('нет отрезков → не начат', M.dayState([], undefined), M.IDLE);
+    check('открытый отрезок → работаю', M.dayState([seg('08:00', null)], day()), M.WORKING);
+    check('закрытый отрезок без Стоп → пауза', M.dayState([seg('08:00', '12:00')], day()), M.PAUSED);
+    check('Стоп → день закончен', M.dayState([seg('08:00', '12:00')], day('12:00')), M.FINISHED);
+    check('порядок по началу, не по id', M.dayState([seg('13:00', null), seg('08:00', '12:00')], day()), M.WORKING);
+
+    // ---- Итоги ----
+    check('работа 08:00–09:50 и 10:00–сейчас(12:00)',
+      M.dayTotals([seg('08:00', '09:50'), seg('10:00', null)], day(), t('12:00')),
+      { work: 3 * H + 50 * MIN, pause: 10 * MIN });
+    check('на паузе: пауза тикает до «сейчас»',
+      M.dayTotals([seg('08:00', '12:00')], day(), t('12:30')),
+      { work: 4 * H, pause: 30 * MIN });
+    check('Стоп на паузе: пауза до момента Стоп, дальше не растёт',
+      M.dayTotals([seg('08:00', '12:00')], day('12:45'), t('18:00')),
+      { work: 4 * H, pause: 45 * MIN });
+    check('Стоп во время работы: паузы нет',
+      M.dayTotals([seg('08:00', '16:00')], day('16:00'), t('18:00')),
+      { work: 8 * H, pause: 0 });
+    check('Старт после Стоп: промежуток стал паузой',
+      M.dayTotals([seg('08:00', '12:00'), seg('13:00', null)], day(), t('14:00')),
+      { work: 5 * H, pause: 1 * H });
+
+    // ---- Записи за день ----
+    const entries = M.dayEntries([seg('08:00', '09:50'), seg('10:00', null)], day(), t('11:00'));
+    check('записи: работа, перерыв, работа', entries.map((e) => e.type), ['work', 'pause', 'work']);
+    check('текущая запись без конца («сейчас»)', entries[2].end, null);
+
+    // ---- Незакрытые смены ----
+    const byDate = {
+      '2026-12-11': [{ start: 1, end: null }],        // пт: работал, не остановил
+      '2026-12-12': [{ start: 1, end: 2 }],           // сб: на паузе, Стоп не нажат
+      '2026-12-14': [{ start: 1, end: 2 }],           // пн: закрыт
+      '2026-12-16': [{ start: 1, end: null }],        // сегодня — не считается
+    };
+    const days = {
+      '2026-12-11': { closedAt: null }, '2026-12-12': { closedAt: null },
+      '2026-12-14': { closedAt: 2 }, '2026-12-16': { closedAt: null },
+    };
+    check('незакрытые прошлые дни, старые первыми', M.unclosedDays(byDate, days, '2026-12-16'), ['2026-12-11', '2026-12-12']);
+
+    check('конец раньше начала — ошибка',
+      M.checkClosingTime([seg('08:00', null)], t('07:30')), 'Конец должен быть позже начала работы (08:00).');
+    check('конец после начала — можно', M.checkClosingTime([seg('08:00', null)], t('17:00')), null);
+    check('на паузе: конец раньше последней записи — ошибка',
+      M.checkClosingTime([seg('08:00', '12:00')], t('11:00')), 'Конец не может быть раньше последней записи (12:00).');
+
+    // ---- База (только localhost) ----
+    // Стереть базу; Promise с ошибкой, если браузер не дал это сделать
+    const dropDb = (name) => new Promise((res, rej) => {
+      const req = indexedDB.deleteDatabase(name);
+      req.onsuccess = res; req.onerror = () => rej(req.error); req.onblocked = () => rej(new Error('удаление базы заблокировано'));
+    });
+
+    if (location.hostname === 'localhost') {
+      try {
+        await dbTests();
+      } catch (error) {
+        check(`БД: тест упал с ошибкой «${error && error.message}»`, false, true);
+      }
+    }
+
+    async function dbTests() {
+      const DB = await import('../js/db.js');
+      const TEST_DB = 'zeiterfassung-test';
+      await dropDb(TEST_DB); // остатки прошлого запуска
+      DB.useDatabase(TEST_DB);
+      const today = '2030-01-07'; // заведомо тестовая дата
+      const at = (hhmm) => M.timeOnDate(today, hhmm);
+
+      await DB.startSegment(today, at('08:00'));
+      let r = await DB.loadDay(today);
+      check('БД: Старт → работаю', M.dayState(r.segments, r.day), M.WORKING);
+
+      await DB.startSegment(today, at('08:01')); // двойное нажатие «Старт»
+      r = await DB.loadDay(today);
+      check('БД: второй «Старт» не открывает второй отрезок', r.segments.length, 1);
+
+      await DB.pauseSegment(today, at('12:00'));
+      r = await DB.loadDay(today);
+      check('БД: Пауза → на паузе', M.dayState(r.segments, r.day), M.PAUSED);
+
+      await DB.startSegment(today, at('12:30'));
+      await DB.closeDay(today, at('17:00'));
+      r = await DB.loadDay(today);
+      check('БД: Стоп → день закончен', M.dayState(r.segments, r.day), M.FINISHED);
+      check('БД: итоги дня', M.dayTotals(r.segments, r.day, at('20:00')), { work: 8 * H + 30 * MIN, pause: 30 * MIN });
+
+      // Незакрытая смена: работа без Стоп, закрываем задним числом с пометкой
+      const past = '2030-01-08';
+      await DB.startSegment(past, M.timeOnDate(past, '09:00'));
+      let all = await DB.loadAll();
+      check('БД: найдена незакрытая смена', M.unclosedDays(all.segmentsByDate, all.daysByDate, '2030-01-09'), [past]);
+      await DB.closeDay(past, M.timeOnDate(past, '17:00'), 12345);
+      all = await DB.loadAll();
+      check('БД: после ответа незакрытых нет', M.unclosedDays(all.segmentsByDate, all.daysByDate, '2030-01-09'), []);
+      check('БД: пометка «исправлено» с исходными значениями',
+        all.segmentsByDate[past][0].edited, { at: 12345, original: { start: M.timeOnDate(past, '09:00'), end: null } });
+
+      // Убрать за собой: закрыть соединение и стереть тестовую базу
+      (await DB.openDb()).close();
+      await dropDb(TEST_DB);
+    }
+
+    document.getElementById('summary').textContent =
+      failed === 0 ? `Все тесты прошли: ${passed}` : `ОШИБОК: ${failed} из ${passed + failed}`;
+    // Итог и в заголовке вкладки: так его видно и при запуске Chrome без окна
+    const failures = [...document.querySelectorAll('.fail')].map((li) => li.textContent);
+    document.title = failed === 0 ? `PASS ${passed}` : `FAIL ${failures.join(' | ')}`;
+  </script>
+</body>
+</html>

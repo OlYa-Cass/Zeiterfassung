@@ -1,5 +1,5 @@
-/* Этап 1: минимальные стили. Настоящая вёрстка — на этапе 3.
-   Цвета заводим сразу переменными, чтобы дальше брать их отсюда. */
+/* Этап 2: простой рабочий экран. Настоящая вёрстка «Сегодня» — на этапе 3.
+   Цвета заданы переменными, дальше берём их отсюда. */
 :root {
   --orange: #F15A24;    /* работа, главное действие */
   --graphite: #3A4550;  /* пауза, выходные */
@@ -23,10 +23,11 @@ body {
   max-width: 480px;
   margin: 0 auto;
   /* env(...) — отступ от «чёлки» и системных полос телефона */
-  padding: calc(16px + env(safe-area-inset-top)) 16px 16px;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
 }
 
-h1 { color: var(--orange); font-size: 1.5rem; margin: 8px 0 16px; }
+h1 { font-size: 1.25rem; margin: 8px 0 16px; }
+h2 { font-size: 1rem; margin: 12px 0 8px; }
 
 .card {
   background: var(--white);
@@ -36,5 +37,82 @@ h1 { color: var(--orange); font-size: 1.5rem; margin: 8px 0 16px; }
 }
 
 .muted { color: var(--gray-text); }
+.error { color: var(--orange); min-height: 0; margin: 0 0 8px; }
+.error:empty, .hint:empty { display: none; }
+.hint { text-align: center; margin: 0 0 8px; }
 
-.row { display: flex; justify-content: space-between; }
+/* ---- Таймер ---- */
+.timer-card { text-align: center; }
+.clock {
+  font-size: 3rem;
+  font-weight: 700;
+  color: var(--orange);
+  margin: 0;
+  /* tabular-nums: все цифры одной ширины, таймер не «дрожит» */
+  font-variant-numeric: tabular-nums;
+}
+.clock.frozen { opacity: 0.4; } /* на паузе таймер замирает и бледнеет */
+.pause-clock { font-variant-numeric: tabular-nums; font-weight: 700; }
+
+/* ---- Кнопки-«таблетки» ---- */
+.buttons { display: flex; gap: 12px; margin-bottom: 12px; }
+.btn {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  padding: 14px 16px;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn:disabled { opacity: 0.5; }
+.btn-wide { width: 100%; }
+.btn-orange { background: var(--orange); color: var(--white); }
+.btn-graphite { background: var(--graphite); color: var(--white); }
+.btn-outline { background: var(--white); color: var(--graphite); border-color: var(--graphite); }
+
+/* «Стоп» с удержанием: белая полоса заполняет кнопку за 1 секунду */
+.btn-hold {
+  touch-action: none;          /* палец на кнопке не прокручивает страницу */
+  user-select: none;
+  -webkit-touch-callout: none; /* без меню долгого нажатия */
+}
+.btn-hold::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.35);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.btn-hold.holding::before { transform: scaleX(1); transition: transform 1s linear; }
+.btn-hold span { position: relative; }
+
+/* ---- Записи за день ---- */
+.entries { margin: 0; padding-left: 1.5em; }
+.entries li { padding: 6px 0; }
+.entry-row { display: flex; gap: 8px; align-items: baseline; }
+.entry-time { color: var(--gray-text); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.entry-what { flex: 1; }
+.entry-dur { font-weight: 700; }
+.entries .pause { color: var(--gray-text); }
+.entries .pause .entry-dur { font-weight: 400; }
+.edited { font-size: 0.8rem; color: var(--orange); }
+
+.version { text-align: center; font-size: 0.8rem; }
+
+/* ---- Окно «Смена не закрыта» ---- */
+dialog {
+  border: none;
+  border-radius: 16px;
+  padding: 16px;
+  width: min(90vw, 400px);
+  color: var(--graphite);
+}
+dialog::backdrop { background: rgba(58, 69, 80, 0.5); }
+.question { font-weight: 700; font-size: 1.1rem; margin-top: 0; }
+dialog label { display: block; margin: 12px 0; }
+dialog input { font: inherit; font-size: 1.2rem; padding: 6px; margin-left: 8px; }

@@ -3,7 +3,7 @@
 
 // ПРИ КАЖДОМ РЕЛИЗЕ повышать VERSION. Браузер сравнивает sw.js побайтно:
 // нет изменений в этом файле — телефон не узнает о новой версии.
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
 // Префикс обязателен: на GitHub Pages все репозитории OlYa-Cass живут на одном
 // адресе olya-cass.github.io и делят одно хранилище кэшей. Трогаем только свои.
@@ -16,6 +16,8 @@ const FILES = [
   './index.html',
   './css/style.css',
   './js/app.js',
+  './js/model.js',
+  './js/db.js',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',

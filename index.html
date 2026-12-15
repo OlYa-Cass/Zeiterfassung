@@ -13,17 +13,43 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <!-- Этап 2: простой рабочий экран. Настоящий дизайн «Сегодня» — на этапе 3. -->
   <main class="page">
-    <h1>Zeiterfassung</h1>
-    <section class="card">
-      <p>Каркас приложения готов.</p>
-      <p class="muted">Здесь появится экран «Сегодня».</p>
+    <h1 id="today">Сегодня</h1>
+
+    <section class="card timer-card">
+      <p class="muted">Рабочее время</p>
+      <p id="work" class="clock">00:00:00</p>
+      <p>Перерыв <span id="pause" class="pause-clock">00:00:00</span></p>
+      <p id="state" class="muted">—</p>
     </section>
+
+    <!-- Кнопки строит app.js по состоянию дня -->
+    <div id="buttons" class="buttons"></div>
+    <p id="hint" class="hint muted"></p>
+    <p id="error" class="error" role="alert"></p>
+
     <section class="card">
-      <p class="row"><span class="muted">Офлайн-режим</span> <span id="offline">проверяю…</span></p>
-      <p class="row"><span class="muted">Версия</span> <span id="version">—</span></p>
+      <h2>Записи за день</h2>
+      <ol id="entries" class="entries"></ol>
+      <p id="no-entries" class="muted">Записей пока нет.</p>
     </section>
+
+    <p class="version muted">Версия <span id="version">—</span></p>
   </main>
-  <script src="js/app.js"></script>
+
+  <!-- Вопрос о незакрытой смене. <dialog> — встроенное в браузер модальное окно. -->
+  <dialog id="unclosed">
+    <form id="unclosed-form">
+      <p id="unclosed-question" class="question"></p>
+      <p id="unclosed-info" class="muted"></p>
+      <label>Закончил в <input id="unclosed-time" type="time" required></label>
+      <p id="unclosed-error" class="error" role="alert"></p>
+      <button class="btn btn-orange btn-wide" type="submit">Сохранить</button>
+    </form>
+  </dialog>
+
+  <!-- type="module": скрипт может импортировать другие файлы (import ... from './model.js') -->
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

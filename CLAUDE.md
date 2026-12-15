@@ -13,6 +13,9 @@
 - Хостинг: GitHub Pages.
 - Локальная разработка: простой сервер на PowerShell (`localhost`),
   Node и Python на этом компьютере нет.
+- Тесты: `tests/test.html` (модель дня и база в отдельной базе `zeiterfassung-test`).
+  Запуск без окна: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-tests.ps1` → `PASS n`.
+  Перед каждым коммитом тесты должны проходить.
 
 ## Интерфейс
 - Только русский язык.

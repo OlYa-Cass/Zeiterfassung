@@ -1,0 +1,126 @@
+// Модель рабочего дня: только «чистые» функции.
+// Они ничего не читают из базы и не трогают страницу — получают данные и возвращают результат.
+// Поэтому их легко проверять тестами (tests/model.test.html).
+
+// Состояния дня
+export const IDLE = 'idle';         // ещё не начал
+export const WORKING = 'working';   // работаю
+export const PAUSED = 'paused';     // на паузе
+export const FINISHED = 'finished'; // день закончен
+
+const MINUTE = 60 * 1000;
+const pad = (n) => String(n).padStart(2, '0');
+
+// Ключ дня 'ГГГГ-ММ-ДД' по МЕСТНОМУ времени телефона.
+// (toISOString() не годится: он даёт дату по Гринвичу, и после полуночи ошибся бы на день.)
+export function dateKey(ts) {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// Момент времени 'ЧЧ:ММ' в заданный день → миллисекунды.
+export function timeOnDate(date, hhmm) {
+  const [y, m, d] = date.split('-').map(Number);
+  const [hh, mm] = hhmm.split(':').map(Number);
+  return new Date(y, m - 1, d, hh, mm).getTime();
+}
+
+// Отрезки по порядку начала (база отдаёт их по id, это не всегда то же самое).
+export function sortSegments(segments) {
+  return [...segments].sort((a, b) => a.start - b.start);
+}
+
+// Состояние дня вычисляется из записей, отдельно оно не хранится.
+export function dayState(segments, day) {
+  if (segments.length === 0) return IDLE;
+  const last = sortSegments(segments).at(-1);
+  if (last.end === null) return WORKING;
+  if (day && day.closedAt !== null) return FINISHED;
+  return PAUSED;
+}
+
+// Список для «Записи за день»: рабочие отрезки и паузы между ними.
+// end: null у последней записи значит «идёт сейчас».
+export function dayEntries(segments, day, now) {
+  const sorted = sortSegments(segments);
+  const entries = [];
+  sorted.forEach((seg, i) => {
+    if (i > 0) {
+      const prevEnd = sorted[i - 1].end;
+      entries.push({ type: 'pause', start: prevEnd, end: seg.start, duration: seg.start - prevEnd });
+    }
+    const end = seg.end;
+    entries.push({ type: 'work', start: seg.start, end, duration: (end ?? now) - seg.start, segment: seg });
+  });
+  // Хвост-пауза после последнего отрезка
+  const state = dayState(segments, day);
+  const last = sorted.at(-1);
+  if (state === PAUSED) {
+    entries.push({ type: 'pause', start: last.end, end: null, duration: now - last.end });
+  } else if (state === FINISHED && day.closedAt > last.end) {
+    entries.push({ type: 'pause', start: last.end, end: day.closedAt, duration: day.closedAt - last.end });
+  }
+  return entries;
+}
+
+// Итоги дня, накопительно с начала дня.
+export function dayTotals(segments, day, now) {
+  let work = 0;
+  let pause = 0;
+  for (const e of dayEntries(segments, day, now)) {
+    if (e.type === 'work') work += e.duration; else pause += e.duration;
+  }
+  return { work, pause };
+}
+
+// Прошлые дни, где смена не закрыта («Стоп» не нажат). Самый старый — первым.
+// segmentsByDate: { 'ГГГГ-ММ-ДД': [отрезки] }, daysByDate: { 'ГГГГ-ММ-ДД': день }
+export function unclosedDays(segmentsByDate, daysByDate, today) {
+  return Object.keys(segmentsByDate)
+    .filter((date) => date < today) // строки ГГГГ-ММ-ДД сравниваются как даты
+    .filter((date) => {
+      const state = dayState(segmentsByDate[date], daysByDate[date]);
+      return state === WORKING || state === PAUSED;
+    })
+    .sort();
+}
+
+// Проверка времени окончания для незакрытой смены. Возвращает текст ошибки или null.
+export function checkClosingTime(segments, ts) {
+  const last = sortSegments(segments).at(-1);
+  if (last.end === null && ts <= last.start) {
+    return `Конец должен быть позже начала работы (${formatTime(last.start)}).`;
+  }
+  if (last.end !== null && ts < last.end) {
+    return `Конец не может быть раньше последней записи (${formatTime(last.end)}).`;
+  }
+  return null;
+}
+
+// ---- Форматы ----
+
+// 5025000 мс → '01:23:45' (таймер)
+export function formatClock(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+}
+
+// 6600000 мс → '1 ч 50 мин', 300000 → '5 мин' (минуты отбрасываются вниз, как у таймера)
+export function formatDuration(ms) {
+  const total = Math.max(0, Math.floor(ms / MINUTE));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return h > 0 ? `${h} ч ${m} мин` : `${m} мин`;
+}
+
+// момент → '08:05'
+export function formatTime(ts) {
+  const d = new Date(ts);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// '2026-12-16' → '16.12.2026'
+export function formatDate(date) {
+  const [y, m, d] = date.split('-');
+  return `${d}.${m}.${y}`;
+}
