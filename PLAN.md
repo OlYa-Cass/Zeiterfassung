@@ -15,6 +15,6 @@
 
 ## Перед этапом 1
 - [x] Аккаунт на GitHub есть
-- [ ] Установить плагин `frontend-design` для проекта (scope project)
+- [x] Установить плагин `frontend-design` (16.12.2026, из claude-plugins-official, scope project в папке Claude-Training)
 - [x] Создать репозиторий на GitHub (`OlYa-Cass/Zeiterfassung`)
 - [x] Включить GitHub Pages (адрес с заглавной Z: `/Zeiterfassung/`)
