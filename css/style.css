@@ -1,0 +1,40 @@
+/* Этап 1: минимальные стили. Настоящая вёрстка — на этапе 3.
+   Цвета заводим сразу переменными, чтобы дальше брать их отсюда. */
+:root {
+  --orange: #F15A24;    /* работа, главное действие */
+  --graphite: #3A4550;  /* пауза, выходные */
+  --gray: #D9D9D9;      /* дорожки */
+  --gray-text: #8A8F94; /* второстепенный текст */
+  --bg: #F2F2F2;        /* светло-серый фон */
+  --white: #FFFFFF;     /* карточки */
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--graphite);
+  /* Nunito положим в проект на этапе 3, пока системный шрифт */
+  font-family: system-ui, sans-serif;
+}
+
+.page {
+  max-width: 480px;
+  margin: 0 auto;
+  /* env(...) — отступ от «чёлки» и системных полос телефона */
+  padding: calc(16px + env(safe-area-inset-top)) 16px 16px;
+}
+
+h1 { color: var(--orange); font-size: 1.5rem; margin: 8px 0 16px; }
+
+.card {
+  background: var(--white);
+  border-radius: 16px;
+  padding: 4px 16px;
+  margin-bottom: 12px;
+}
+
+.muted { color: var(--gray-text); }
+
+.row { display: flex; justify-content: space-between; }
