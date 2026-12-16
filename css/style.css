@@ -522,6 +522,8 @@ body.has-update .screen-plain { padding-bottom: calc(88px + env(safe-area-inset-
 /* ---- Резервная копия (в настройках) ---- */
 .backup-last { margin-top: 10px; font-weight: 700; }
 .restore-link { display: block; margin: 8px auto 0; }
+/* «Удалить все данные» — красная ссылка: заметно, но не главная кнопка */
+.danger-link { padding: 0; color: var(--alarm); }
 /* «Заменить» стирает данные — красная кнопка, как «Точно удалить?» */
 .btn-alarm { background: var(--alarm); color: var(--white); }
 .sheet-actions .btn { flex: 1; }

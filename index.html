@@ -239,6 +239,12 @@
       </section>
 
       <section class="card settings-card">
+        <h2 class="card-title" data-i18n="dataTitle">Данные</h2>
+        <button id="wipe" class="btn-link danger-link" type="button" data-i18n="wipeAll">Удалить все данные</button>
+        <p id="wipe-saved" class="saved" aria-live="polite"></p>
+      </section>
+
+      <section class="card settings-card">
         <h2 class="card-title" data-i18n="about">О приложении</h2>
         <p class="setting"><span class="setting-name" data-i18n="version">Версия</span><span id="version" class="setting-value">—</span></p>
       </section>
@@ -303,6 +309,19 @@
       <div class="sheet-actions">
         <button class="btn btn-outline" value="cancel" data-i18n="cancel">Отмена</button>
         <button id="rs-confirm" class="btn btn-alarm" type="button" data-i18n="replace">Заменить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Подтверждение удаления всех данных -->
+  <dialog id="wipe-dialog" class="sheet">
+    <form method="dialog">
+      <h2 class="sheet-title" data-i18n="wipeQ">Удалить все данные?</h2>
+      <p class="sheet-text" data-i18n="wipeWarn"></p>
+      <p id="wipe-error" class="note note-error" role="alert"></p>
+      <div class="sheet-actions">
+        <button class="btn btn-outline" value="cancel" data-i18n="cancel">Отмена</button>
+        <button id="wipe-confirm" class="btn btn-alarm" type="button" data-i18n="wipeConfirm">Удалить</button>
       </div>
     </form>
   </dialog>

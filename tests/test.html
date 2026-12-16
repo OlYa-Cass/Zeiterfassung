@@ -488,6 +488,14 @@
       const ids = Object.values((await DB.loadEverything()).segmentsByDate).flat().map((s) => s.id);
       check('восстановление: новые записи получают новые номера', new Set(ids).size, ids.length);
 
+      // ---- «Удалить все данные» ----
+      await DB.saveSetting('lang', 'de');
+      await DB.wipeAll();
+      const wiped = await DB.loadEverything();
+      check('удалить всё: записей, дней и недель нет',
+        [Object.keys(wiped.segmentsByDate).length, Object.keys(wiped.daysByDate).length, wiped.weeks.length], [0, 0, 0]);
+      check('удалить всё: из настроек остался только язык', wiped.settings, { lang: 'de' });
+
       // Убрать за собой: закрыть соединение и стереть тестовую базу
       (await DB.openDb()).close();
       await dropDb(TEST_DB);

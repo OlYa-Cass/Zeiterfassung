@@ -230,6 +230,16 @@ export function replaceAll(dump) {
   });
 }
 
+// «Удалить все данные»: очистить все хранилища одной транзакцией.
+// Язык остаётся — иначе интерфейс сам переключился бы на русский.
+export function wipeAll() {
+  return transaction(ALL_STORES, 'readwrite', async (tx) => {
+    const lang = await done(tx.objectStore('settings').get('lang'));
+    for (const name of ALL_STORES) await done(tx.objectStore(name).clear());
+    if (lang) await done(tx.objectStore('settings').put(lang));
+  });
+}
+
 // ---- Правка записей (этап 3) ----
 
 // Общая обёртка для правки, добавления и удаления: после изменения отрезков

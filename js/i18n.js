@@ -143,6 +143,16 @@ const ru = {
   replace: 'Заменить',
   restored: 'Данные восстановлены',
   restoreFailed: 'Не удалось восстановить. Данные на телефоне не изменились.',
+
+  // ---- Удаление данных ----
+  dataTitle: 'Данные',
+  wipeAll: 'Удалить все данные',
+  wipeQ: 'Удалить все данные?',
+  wipeWarn: 'Записи, недели и настройки на этом телефоне будут удалены. Отменить это нельзя. ' +
+    'Если данные нужны — сначала сохрани резервную копию.',
+  wipeConfirm: 'Удалить',
+  wiped: 'Все данные удалены',
+  wipeFailed: 'Не удалось удалить. Данные на телефоне не изменились.',
   bkNotJson: 'Это не файл копии: его не получается прочитать.',
   bkForeign: 'Это не копия Zeiterfassung.',
   bkFormat: 'Копия сделана другой версией приложения. Обнови приложение.',
@@ -295,6 +305,15 @@ const de = {
   replace: 'Ersetzen',
   restored: 'Daten wiederhergestellt',
   restoreFailed: 'Wiederherstellen fehlgeschlagen. Die Daten auf dem Handy sind unverändert.',
+
+  dataTitle: 'Daten',
+  wipeAll: 'Alle Daten löschen',
+  wipeQ: 'Alle Daten löschen?',
+  wipeWarn: 'Einträge, Wochen und Einstellungen auf diesem Handy werden gelöscht. Das lässt sich nicht rückgängig machen. ' +
+    'Wenn du die Daten noch brauchst, erstelle zuerst eine Sicherung.',
+  wipeConfirm: 'Löschen',
+  wiped: 'Alle Daten gelöscht',
+  wipeFailed: 'Löschen fehlgeschlagen. Die Daten auf dem Handy sind unverändert.',
   bkNotJson: 'Das ist keine Sicherungsdatei: Sie lässt sich nicht lesen.',
   bkForeign: 'Das ist keine Sicherung von Zeiterfassung.',
   bkFormat: 'Die Sicherung stammt von einer anderen App-Version. Aktualisiere die App.',

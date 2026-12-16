@@ -333,7 +333,7 @@ document.querySelectorAll('.js-settings').forEach((b) => b.addEventListener('cli
 function fillSettings() {
   $('set-hours').value = M.formatNumber(settings.weeklyHours);
   $('set-balance').value = M.formatNumber(settings.startBalance);
-  ['set-hours-error', 'set-days-error', 'set-balance-error', 'set-saved', 'set-saved-2', 'set-saved-lang', 'bk-error', 'bk-saved']
+  ['set-hours-error', 'set-days-error', 'set-balance-error', 'set-saved', 'set-saved-2', 'set-saved-lang', 'bk-error', 'bk-saved', 'wipe-saved']
     .forEach((id) => { $(id).textContent = ''; });
   renderLang();
   renderDays();
@@ -637,6 +637,30 @@ $('rs-confirm').addEventListener('click', async () => {
   } catch (error) {
     console.error(error);
     $('rs-error').textContent = t('restoreFailed');
+  }
+});
+
+// ================= Удалить все данные =================
+// Перед первым настоящим учётом: стереть тестовые записи. Только база Zeiterfassung —
+// данные других сайтов на том же адресе (olya-cass.github.io) не трогаем.
+
+$('wipe').addEventListener('click', () => {
+  $('wipe-error').textContent = '';
+  $('wipe-dialog').showModal();
+});
+
+$('wipe-confirm').addEventListener('click', async () => {
+  try {
+    await DB.wipeAll();
+    $('wipe-dialog').close();
+    expanded.clear();
+    await refresh();
+    fillSettings();
+    clearTimeout(savedTimer);
+    $('wipe-saved').textContent = t('wiped');
+  } catch (error) {
+    console.error(error);
+    $('wipe-error').textContent = t('wipeFailed');
   }
 });
 
