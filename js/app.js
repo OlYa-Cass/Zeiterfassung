@@ -789,9 +789,11 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 // Спрашиваем у активного Service Worker номер версии.
 // MessageChannel — «труба» с двумя концами: один отдаём SW, на другом ждём ответ.
 function askVersion(worker) {
-  const channel = new MessageChannel();
-  channel.port1.onmessage = (event) => { $('version').textContent = event.data; };
-  worker.postMessage('GET_VERSION', [channel.port2]);
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = (event) => resolve(event.data);
+    worker.postMessage('GET_VERSION', [channel.port2]);
+  });
 }
 
 // ---- Обновление ----
@@ -809,6 +811,8 @@ let updateLater = false; // «Позже» — до следующего отк�
 
 function showUpdate(worker) {
   waitingWorker = worker;
+  // Номер новой версии — у неё самой: она уже скачана и отвечает на GET_VERSION
+  askVersion(worker).then((version) => { $('update-version').textContent = version; });
   if (updateLater) return;
   $('update-bar').hidden = false;
   document.body.classList.add('has-update');
@@ -861,5 +865,6 @@ if ('serviceWorker' in navigator) {
       return navigator.serviceWorker.ready; // ждём, пока SW станет активным
     })
     .then((registration) => askVersion(registration.active))
+    .then((version) => { $('version').textContent = version; })
     .catch((error) => console.error('Service Worker не зарегистрирован:', error));
 }

@@ -499,7 +499,8 @@ button { font: inherit; color: inherit; }
 }
 /* В настройках вкладок нет — полоска опускается к низу экрана */
 #tabbar[hidden] ~ .update-bar { bottom: calc(12px + env(safe-area-inset-bottom)); }
-.update-text { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.update-text { flex: 1; min-width: 0; font-weight: 700; line-height: 1.25; }
+.update-version { white-space: nowrap; font-weight: 800; font-variant-numeric: tabular-nums; }
 .update-later, .update-now {
   min-height: 44px;
   padding: 0 12px;

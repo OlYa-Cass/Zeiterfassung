@@ -262,7 +262,8 @@
 
   <!-- Полоска обновления: появляется, когда новая версия скачана и ждёт -->
   <div id="update-bar" class="update-bar" role="status" hidden>
-    <span class="update-text" data-i18n="newVersion">Новая версия</span>
+    <!-- Номер новой версии спрашиваем у ждущего Service Worker. На узком экране — в две строки -->
+    <span class="update-text"><span data-i18n="newVersion">Новая версия</span> <span id="update-version" class="update-version"></span></span>
     <button id="update-later" class="update-later" type="button" data-i18n="later">Позже</button>
     <button id="update-now" class="update-now" type="button" data-i18n="update">Обновить</button>
   </div>
