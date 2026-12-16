@@ -15,16 +15,35 @@ const pad = (n) => String(n).padStart(2, '0');
 // ---- Настройки нормы ----
 
 // Значения по умолчанию: действуют, пока в настройках ничего не сохранено.
-export const DEFAULT_SETTINGS = { weeklyHours: 30, workDays: 5 };
+// workWeekdays — номера дней недели как в JS: 0 — воскресенье, 1 — понедельник … 6 — суббота.
+// startDate: null — учёт с первой записи.
+export const DEFAULT_SETTINGS = { weeklyHours: 30, workWeekdays: [1, 2, 3, 4, 5], startBalance: 0, startDate: null };
+
+const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0]; // порядок дней недели у нас: с понедельника
 
 // Сохранённые настройки поверх значений по умолчанию.
 export function withDefaults(saved) {
-  return { ...DEFAULT_SETTINGS, ...saved };
+  const settings = { ...DEFAULT_SETTINGS, ...saved };
+  // Шаг 1 этапа 4 хранил только ЧИСЛО дней (workDays). Превращаем его в первые N дней
+  // с понедельника, если дни недели ещё не выбраны.
+  if (!saved.workWeekdays && typeof saved.workDays === 'number') {
+    settings.workWeekdays = MONDAY_FIRST.slice(0, saved.workDays);
+  }
+  delete settings.workDays;
+  return settings;
 }
 
-// Цель дня = недельная норма / рабочие дни (30 ч / 5 = 6 ч), в миллисекундах.
+// Цель дня = недельная норма / число рабочих дней (30 ч / 5 = 6 ч), в миллисекундах.
 export function dayGoal(settings) {
-  return Math.round((settings.weeklyHours / settings.workDays) * HOUR);
+  return Math.round((settings.weeklyHours / settings.workWeekdays.length) * HOUR);
+}
+
+// Текст «Стартовый баланс» → часы (можно минус и запятую), или null при неверном вводе.
+export function parseBalance(text) {
+  const clean = String(text).trim().replace(',', '.').replace('−', '-');
+  if (!/^-?\d+(\.\d+)?$/.test(clean)) return null;
+  const hours = Number(clean);
+  return Math.abs(hours) <= 1000 ? hours : null;
 }
 
 // Текст из поля «Недельная норма» → число часов, или null, если ввод неверный.

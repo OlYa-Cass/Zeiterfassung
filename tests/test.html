@@ -18,6 +18,7 @@
   <ul id="results"></ul>
   <script type="module">
     import * as M from '../js/model.js';
+    import * as W from '../js/week.js';
 
     const results = document.getElementById('results');
     let failed = 0;
@@ -135,10 +136,13 @@
       M.checkSegment(daySegs, { id: 2, start: t('09:30'), end: null }, now), 'Пересекается с записью 08:00–09:50.');
 
     // ---- Этап 4: настройки нормы ----
-    check('по умолчанию 30 ч / 5 дней', M.withDefaults({}), { weeklyHours: 30, workDays: 5 });
-    check('сохранённое перекрывает умолчание', M.withDefaults({ workDays: 4 }), { weeklyHours: 30, workDays: 4 });
-    check('цель дня 30/5 = 6 ч', M.dayGoal({ weeklyHours: 30, workDays: 5 }), 6 * H);
-    check('цель дня 37,5/5 = 7 ч 30 мин', M.dayGoal({ weeklyHours: 37.5, workDays: 5 }), 7 * H + 30 * MIN);
+    const DEF = { weeklyHours: 30, workWeekdays: [1, 2, 3, 4, 5], startBalance: 0, startDate: null };
+    check('по умолчанию 30 ч, Пн–Пт', M.withDefaults({}), DEF);
+    check('старое число дней 4 → Пн–Чт', M.withDefaults({ workDays: 4 }).workWeekdays, [1, 2, 3, 4]);
+    check('старое число дней 7 → все дни', M.withDefaults({ workDays: 7 }).workWeekdays, [1, 2, 3, 4, 5, 6, 0]);
+    check('выбранные дни важнее старого числа', M.withDefaults({ workDays: 4, workWeekdays: [2, 4] }).workWeekdays, [2, 4]);
+    check('цель дня 30/5 = 6 ч', M.dayGoal({ weeklyHours: 30, workWeekdays: [1, 2, 3, 4, 5] }), 6 * H);
+    check('цель дня 37,5/5 = 7 ч 30 мин', M.dayGoal({ weeklyHours: 37.5, workWeekdays: [1, 2, 3, 4, 5] }), 7 * H + 30 * MIN);
     check('норма с запятой', M.parseWeeklyHours('37,5'), 37.5);
     check('норма с точкой и пробелами', M.parseWeeklyHours(' 40.0 '), 40);
     check('норма: буквы — ошибка', M.parseWeeklyHours('тридцать'), null);
@@ -147,6 +151,71 @@
     check('норма: пусто — ошибка', M.parseWeeklyHours(''), null);
     check('formatNumber с запятой', M.formatNumber(37.5), '37,5');
     check('formatNumber целое', M.formatNumber(30), '30');
+    check('баланс с минусом и запятой', M.parseBalance('-5,5'), -5.5);
+    check('баланс ноль', M.parseBalance('0'), 0);
+    check('баланс: буквы — ошибка', M.parseBalance('5ч'), null);
+
+    // ---- Этап 4: неделя ----
+    check('понедельник недели (среда 16.12.2026)', W.weekStart('2026-12-16'), '2026-12-14');
+    check('понедельник недели (воскресенье 20.12.2026)', W.weekStart('2026-12-20'), '2026-12-14');
+    check('понедельник через границу года', W.weekStart('2027-01-01'), '2026-12-28');
+    check('addDays через конец года', W.addDays('2026-12-30', 3), '2027-01-02');
+    check('addDays через переход на летнее время', W.addDays('2027-03-27', 2), '2027-03-29');
+    check('неделя ISO 16.12.2026 = 51', W.isoWeek('2026-12-16'), 51);
+    check('неделя ISO 01.01.2027 = 53 (её четверг в 2026)', W.isoWeek('2027-01-01'), 53);
+    check('неделя ISO 04.01.2027 = 1', W.isoWeek('2027-01-04'), 1);
+    check('неделя ISO 29.12.2025 = 1 (2026 года)', W.isoWeek('2025-12-29'), 1);
+    check('заголовок недели', W.weekTitle('2026-12-14'), 'Декабрь, неделя 51');
+    check('заголовок на стыке месяцев', W.weekTitle('2026-12-28'), 'Декабрь – январь, неделя 53');
+    check('длинная дата', W.longDate('2026-12-16'), '16 декабря 2026');
+    check('часы десятичные', W.formatHours(6.5 * H), '6,5');
+    check('часы: округление до 0,1', W.formatHours(7 * H + 52 * MIN), '7,9');
+    check('сальдо плюс', W.formatSaldo(1.5 * H), '△ 1,5 ч');
+    check('сальдо минус', W.formatSaldo(-2.5 * H), '▽ 2,5 ч');
+    check('сальдо ноль', W.formatSaldo(1000), '0 ч');
+    check('шкала: до 20 ч — 20', W.scaleBound(-12 * H), 20);
+    check('шкала: 23 ч — 30', W.scaleBound(23 * H), 30);
+    check('можно закрыть прошлую неделю', W.canCloseWeek('2026-12-07', '2026-12-14'), true);
+    check('нельзя закрыть текущую неделю в воскресенье', W.canCloseWeek('2026-12-14', '2026-12-20'), false);
+
+    // Таблица влияния на сальдо (SPEC, раздел 5). Неделя 14.12–20.12.2026, сегодня — пятница 18.12.
+    const ST = M.withDefaults({}); // 30 ч, Пн–Пт → цель 6 ч
+    const at = (date, hhmm) => M.timeOnDate(date, hhmm);
+    const closedDay = (date, from, to) => ({
+      segments: [{ start: at(date, from), end: at(date, to) }],
+      day: { date, closedAt: at(date, to), excused: false },
+    });
+    const ctx = (date, extra) => ({ settings: ST, today: '2026-12-18', startDate: '2026-12-14', now: at('2026-12-18', '12:00'), ...extra });
+    const info = (date, extra) => W.dayInfo(date, ctx(date, extra));
+
+    check('будни, есть отрезки: отработано − цель',
+      info('2026-12-14', closedDay('2026-12-14', '08:00', '15:30')).impact, 1.5 * H);
+    check('будни, пусто: − цель', info('2026-12-15', {}).impact, -6 * H);
+    check('будни, уважительная причина: 0',
+      info('2026-12-16', { day: { date: '2026-12-16', closedAt: null, excused: true } }).impact, 0);
+    check('выходной с работой: + отработанное',
+      info('2026-12-19', { ...closedDay('2026-12-19', '10:00', '12:00'), today: '2026-12-21' }).impact, 2 * H);
+    check('выходной пустой: 0', info('2026-12-20', { today: '2026-12-21' }).impact, 0);
+    check('будущий день не считается', info('2026-12-19', {}).counted, false);
+    check('день до начала учёта не считается', info('2026-12-15', { startDate: '2026-12-16' }).counted, false);
+    check('нет записей вовсе — ничего не считается', info('2026-12-15', { startDate: null }).counted, false);
+    check('сегодня до «Стоп» не считается',
+      info('2026-12-18', { segments: [{ start: at('2026-12-18', '08:00'), end: null }], day: { closedAt: null } }).counted, false);
+    check('сегодня после «Стоп» считается',
+      info('2026-12-18', closedDay('2026-12-18', '08:00', '11:00')).impact, -3 * H);
+    check('свой выходной (Пт не рабочий): работа в плюс',
+      info('2026-12-17', { ...closedDay('2026-12-17', '08:00', '10:00'), settings: { ...ST, workWeekdays: [1, 2, 3] } }).impact, 2 * H);
+    check('вид столбика: цель выполнена', info('2026-12-14', closedDay('2026-12-14', '08:00', '15:30')).kind, 'done');
+    check('вид столбика: цель не выполнена', info('2026-12-14', closedDay('2026-12-14', '08:00', '10:00')).kind, 'short');
+
+    const wk = W.weekInfo('2026-12-14', {
+      segmentsByDate: { '2026-12-14': closedDay('2026-12-14', '08:00', '15:00').segments },
+      daysByDate: { '2026-12-14': closedDay('2026-12-14', '08:00', '15:00').day },
+    }, ST, '2026-12-16', at('2026-12-16', '12:00'));
+    // Пн +1 ч, Вт −6 ч, Ср (сегодня, не закрыт) не считается
+    check('сальдо недели', [wk.work, wk.balance], [7 * H, -5 * H]);
+    check('общее сальдо = старт + закрытые недели',
+      W.overallBalance({ startBalance: 2.5 }, [{ balance: H }, { balance: -3 * H }]), 0.5 * H);
 
     // ---- База (только localhost) ----
     // Стереть базу; Promise с ошибкой, если браузер не дал это сделать
@@ -183,9 +252,12 @@
       DB.useDatabase(MIG_DB); // новый код открывает старую базу → миграция до версии 2
       const migrated = await DB.loadDay('2030-02-01');
       check('миграция: старая запись на месте', migrated.segments.map((s) => [s.start, s.end]), [[1000, 2000]]);
-      check('миграция: настройки пустые → умолчания', M.withDefaults(await DB.loadSettings()), { weeklyHours: 30, workDays: 5 });
+      check('миграция: настройки пустые → умолчания', M.withDefaults(await DB.loadSettings()), DEF);
       await DB.saveSetting('weeklyHours', 37.5);
       check('настройки сохраняются', await DB.loadSettings(), { weeklyHours: 37.5 });
+      const everything = await DB.loadEverything();
+      check('миграция до 3: хранилище недель есть и пустое', everything.weeks, []);
+      check('миграция до 3: старая запись на месте', everything.segmentsByDate['2030-02-01'].length, 1);
       (await DB.openDb()).close();
       await dropDb(MIG_DB);
       const TEST_DB = 'zeiterfassung-test';
@@ -259,6 +331,23 @@
       await DB.deleteSegment(empty, r.segments[0].id);
       r = await DB.loadDay(empty);
       check('БД: удалили единственную запись — день снова не начат', [M.dayState(r.segments, r.day), r.day.closedAt], [M.IDLE, null]);
+
+      // ---- Этап 4: уважительная причина, закрытие недели ----
+      await DB.setExcused('2030-01-14', true, 'Отпуск');
+      let ev = await DB.loadEverything();
+      check('БД: уважительная причина с заметкой', [ev.daysByDate['2030-01-14'].excused, ev.daysByDate['2030-01-14'].note], [true, 'Отпуск']);
+      await DB.setExcused('2030-01-14', false, 'Отпуск');
+      ev = await DB.loadEverything();
+      check('БД: снять галочку — заметка стирается', [ev.daysByDate['2030-01-14'].excused, ev.daysByDate['2030-01-14'].note], [false, '']);
+
+      await DB.closeWeek({ week: '2030-01-07', closedAt: 1, balance: 2 * H, weeklyHours: 30, workWeekdays: [1, 2, 3, 4, 5] });
+      ev = await DB.loadEverything();
+      check('БД: неделя закрыта, сальдо запомнено', ev.weeks.map((w) => [w.week, w.balance]), [['2030-01-07', 2 * H]]);
+      check('БД: общее сальдо со стартовым балансом',
+        W.overallBalance(M.withDefaults({ startBalance: 1 }), ev.weeks), 3 * H);
+      await DB.reopenWeek('2030-01-07');
+      ev = await DB.loadEverything();
+      check('БД: «Открыть снова» убирает неделю', ev.weeks, []);
 
       // Убрать за собой: закрыть соединение и стереть тестовую базу
       (await DB.openDb()).close();

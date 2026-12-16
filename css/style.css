@@ -435,7 +435,8 @@ button { font: inherit; color: inherit; }
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.segmented button[aria-checked="true"] {
+.segmented button { font-size: 0.9375rem; }
+.segmented button[aria-pressed="true"] {
   border-color: var(--orange);
   background: var(--orange);
   color: var(--white);
@@ -444,6 +445,164 @@ button { font: inherit; color: inherit; }
 .goal-line { padding-top: 12px; border-top: 1px solid var(--line); color: var(--gray-text); }
 .goal-line strong { color: var(--orange); font-weight: 800; font-variant-numeric: tabular-nums; }
 .saved { min-height: 1.4em; margin-top: 4px; font-size: 0.875rem; font-weight: 700; color: var(--graphite); }
+
+.setting-hint { font-size: 0.875rem; color: var(--gray-text); }
+.start-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.date-input {
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--graphite);
+  padding: 8px 12px;
+  border: 2px solid var(--gray);
+  border-radius: 14px;
+  background: var(--white);
+}
+.date-input:focus { border-color: var(--orange); outline: none; }
+.btn-link {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--orange);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ---- Экран «Статистика» ---- */
+.unclosed-hint {
+  display: block;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border: 2px solid var(--orange);
+  border-radius: 16px;
+  background: var(--white);
+  color: var(--orange);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.week-card { border-radius: 28px; padding: 14px 12px 16px; margin-bottom: 12px; }
+.week-nav { position: relative; display: flex; align-items: center; justify-content: space-between; }
+.week-nav .icon-btn { color: var(--graphite); }
+.week-nav .icon-btn:disabled { opacity: 0.25; }
+.week-title {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+/* Настоящее поле даты прячем: открываем только его системный календарь */
+.date-hidden { position: absolute; left: 50%; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* Столбики Пн–Вс */
+.bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 10px 0 6px; }
+.bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0 4px;
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+}
+.bar-selected { border-color: var(--graphite); } /* выбранный столбик — тонкая рамка */
+.bar-day { font-size: 0.75rem; font-weight: 700; color: var(--gray-text); }
+.bar-date {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 0.875rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.bar-today .bar-date { background: var(--orange); color: var(--white); } /* сегодня — дата в кружке */
+.bar-col {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  width: 18px;
+  height: 128px;
+  border-radius: 9px;
+  background: var(--line);   /* дорожка */
+  overflow: hidden;
+}
+.bar-fill { display: block; width: 100%; border-radius: 9px; background: var(--orange); transition: height 0.4s ease; }
+.bar-short .bar-fill, .bar-today .bar-fill { background: var(--orange-pale); }
+.bar-done.bar-today .bar-fill { background: var(--orange); }
+.bar-future .bar-col { opacity: 0.45; }
+/* Выходные: без дорожки; работа в выходной — графитовая */
+.bar-weekend .bar-col, .bar-weekend-work .bar-col { background: transparent; }
+.bar-weekend-work .bar-fill { background: var(--graphite); }
+/* Уважительная причина — серая штриховка */
+.bar-excused .bar-col {
+  background: var(--line) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M-2 2l4-4M0 8l8-8M6 10l4-4' stroke='%23B9BDC1' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+.bar-excused .bar-fill { display: none; }
+.bar-hours { min-height: 1.3em; font-size: 0.8125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bar-excused .bar-hours, .bar-empty .bar-hours { color: var(--gray-text); }
+
+.week-sums { margin: 6px 4px 14px; }
+.week-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+.week-row strong { font-weight: 800; font-variant-numeric: tabular-nums; }
+.saldo-plus { color: var(--orange); }
+.saldo-minus { color: var(--graphite); }
+
+.day-card { border-radius: 20px; padding: 18px 16px 16px; margin-bottom: 12px; }
+.note-left { text-align: left; margin: 0 0 6px; }
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-top: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.check input { width: 22px; height: 22px; accent-color: var(--orange); }
+.note-input {
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 2px solid var(--gray);
+  border-radius: 14px;
+  font: inherit;
+  color: var(--graphite);
+}
+.note-input:focus { border-color: var(--orange); outline: none; }
+
+/* Общее сальдо: крупное число и шкала с нулём посередине */
+.overall-card { border-radius: 20px; padding: 18px 16px 18px; }
+.overall-number { font-size: 2.25rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.scale { margin: 12px 0 8px; }
+.scale-track { position: relative; height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; }
+.scale-fill { position: absolute; top: 0; bottom: 0; border-radius: 6px; transition: width 0.4s ease, left 0.4s ease; }
+.scale-plus { background: var(--orange); }
+.scale-minus { background: var(--graphite); }
+.scale-zero { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--graphite); }
+.scale-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--gray-text);
+  font-variant-numeric: tabular-nums;
+}
+.overall-current { color: var(--gray-text); font-size: 0.9375rem; }
 
 /* Кто попросил систему меньше анимаций — без украшающего движения.
    Полосу удержания «Стоп» оставляем: она показывает, что кнопка срабатывает. */

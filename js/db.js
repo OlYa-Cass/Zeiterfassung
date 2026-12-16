@@ -5,7 +5,7 @@
 let dbName = 'zeiterfassung';
 // Версия СТРУКТУРЫ базы (не приложения). Повышается только при изменении хранилищ,
 // и тогда в upgrade() добавляется новый шаг миграции. Старые шаги не трогаем никогда.
-const DB_VERSION = 2; // 1 — отрезки и дни (этап 2); 2 — настройки (этап 4)
+const DB_VERSION = 3; // 1 — отрезки и дни (этап 2); 2 — настройки; 3 — закрытые недели (этап 4)
 
 let dbPromise = null;
 
@@ -30,7 +30,11 @@ function upgrade(db, oldVersion) {
     // Записей в нём нет — пока пусто, действуют значения по умолчанию из model.js.
     db.createObjectStore('settings', { keyPath: 'key' });
   }
-  // if (oldVersion < 3) { ... } — следующая миграция будет здесь
+  if (oldVersion < 3) {
+    // Миграция 2 → 3: закрытые недели. Ключ — дата понедельника.
+    db.createObjectStore('weeks', { keyPath: 'week' });
+  }
+  // if (oldVersion < 4) { ... } — следующая миграция будет здесь
 }
 
 export function openDb() {
@@ -151,6 +155,50 @@ export function loadSettings() {
 export function saveSetting(key, value) {
   return transaction(['settings'], 'readwrite', async (tx) => {
     await done(tx.objectStore('settings').put({ key, value }));
+  });
+}
+
+// ---- Статистика (этап 4) ----
+
+// Всё сразу: отрезки и дни по датам, закрытые недели, настройки — одной транзакцией.
+export function loadEverything() {
+  return transaction(['segments', 'days', 'weeks', 'settings'], 'readonly', async (tx) => {
+    const segments = await done(tx.objectStore('segments').getAll());
+    const days = await done(tx.objectStore('days').getAll());
+    const weeks = await done(tx.objectStore('weeks').getAll());
+    const rows = await done(tx.objectStore('settings').getAll());
+    const segmentsByDate = {};
+    for (const s of segments) (segmentsByDate[s.date] ||= []).push(s);
+    const daysByDate = {};
+    for (const d of days) daysByDate[d.date] = d;
+    const settings = {};
+    for (const row of rows) settings[row.key] = row.value;
+    return { segmentsByDate, daysByDate, weeks, settings };
+  });
+}
+
+// Галочка «Уважительная причина» и заметка к ней
+export function setExcused(date, excused, note) {
+  return transaction(['days'], 'readwrite', async (tx) => {
+    const days = tx.objectStore('days');
+    const day = (await done(days.get(date))) || emptyDay(date);
+    day.excused = excused;
+    day.note = excused ? note : '';
+    await done(days.put(day));
+  });
+}
+
+// «Закрыть неделю»: запомнить сальдо и норму на момент закрытия
+export function closeWeek(record) {
+  return transaction(['weeks'], 'readwrite', async (tx) => {
+    await done(tx.objectStore('weeks').put(record));
+  });
+}
+
+// «Открыть снова»: запись недели удаляется, её сальдо уходит из общего
+export function reopenWeek(monday) {
+  return transaction(['weeks'], 'readwrite', async (tx) => {
+    await done(tx.objectStore('weeks').delete(monday));
   });
 }
 

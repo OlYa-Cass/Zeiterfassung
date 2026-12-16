@@ -1,41 +1,30 @@
-// Главный скрипт: связывает страницу, модель дня (model.js) и базу (db.js).
+// Главный скрипт: экраны, кнопки таймера, правка записей, настройки.
+// Расчёты — в model.js и week.js, база — в db.js, экран «Статистика» — в stats.js.
 import * as M from './model.js';
+import * as W from './week.js';
 import * as DB from './db.js';
+import { $, el, icon, EntryList, expanded } from './ui.js';
+import { createStats } from './stats.js';
 
 const HOLD_MS = 1000; // «Стоп» нужно удерживать 1 секунду
 
-const $ = (id) => document.getElementById(id);
-
-// Текущее состояние экрана. Источник правды — база; это лишь её копия для показа.
+// Текущее состояние. Источник правды — база; это лишь её копия для показа.
 let today = M.dateKey(Date.now());
-let segments = [];
-let day = null;
-let settings = M.withDefaults({}); // норма: из базы, пока не прочитали — по умолчанию
-let busy = false;              // пока идёт запись в базу, новые нажатия игнорируем
-const expanded = new Set();    // id записей, у которых раскрыто «исправлено»
+let data = { segmentsByDate: {}, daysByDate: {}, weeks: [] }; // всё из базы
+let settings = M.withDefaults({});  // норма и прочее: пока не прочитали — по умолчанию
+let view = 'today';                 // какой экран открыт: 'today' или 'stats'
+let busy = false;                   // пока идёт запись в базу, новые нажатия игнорируем
 
-// ---------- Мелкие помощники ----------
+// Записи и день СЕГОДНЯ — их показывает экран «Сегодня»
+const todaySegments = () => data.segmentsByDate[today] || [];
+const todayDay = () => data.daysByDate[today] || null;
 
-// Создать элемент с классом и текстом.
-// textContent (а не innerHTML) — текст никогда не станет кодом.
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-// Значок из набора в index.html: <svg class="icon"><use href="#i-play"/></svg>
-const SVG = 'http://www.w3.org/2000/svg';
-function icon(name) {
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('class', 'icon');
-  svg.setAttribute('aria-hidden', 'true');
-  const use = document.createElementNS(SVG, 'use');
-  use.setAttribute('href', `#i-${name}`);
-  svg.append(use);
-  return svg;
-}
+const todayList = new EntryList($('entries'), $('no-entries'), (seg) => openEditor(seg, today));
+const stats = createStats({
+  getState: () => ({ data, settings, today }),
+  openEditor: (seg, date) => openEditor(seg, date),
+  act: (action) => act(action),
+});
 
 // Длина дуги кольца в процентах (0…100). При нуле дугу прячем.
 function setRing(ring, fraction) {
@@ -44,12 +33,13 @@ function setRing(ring, fraction) {
   ring.classList.toggle('ring-empty', p === 0);
 }
 
-const timeRange = (start, end) => `${M.formatTime(start)}–${end === null ? 'сейчас' : M.formatTime(end)}`;
+// ================= Экран «Сегодня» =================
 
-// ---------- Показ: то, что меняется каждую секунду ----------
-
+// То, что меняется каждую секунду
 function renderNumbers() {
   const now = Date.now();
+  const segments = todaySegments();
+  const day = todayDay();
   const state = M.dayState(segments, day);
   const { work, pause } = M.dayTotals(segments, day, now);
   const goal = M.dayGoal(settings);
@@ -74,80 +64,14 @@ function renderNumbers() {
   const warning = state === M.WORKING || state === M.PAUSED ? M.pauseWarning(work, pause) : null;
   $('warning').textContent = warning || '';
 
-  updateEntries(now);
+  todayList.update(M.dayEntries(segments, day, now));
 }
-
-// ---------- Записи за день ----------
-
-// Строку списка строим один раз, а каждую секунду меняем только текст в ней.
-function entryItem(entry, index) {
-  const li = el('li', `entry entry-${entry.type}`);
-  const what = el('span', 'entry-what', entry.type === 'work' ? 'Рабочее время' : 'Перерыв');
-  li.append(el('span', 'entry-num', String(index + 1)), what);
-  li.append(el('span', 'entry-dur', M.formatDuration(entry.duration)));
-
-  if (entry.type === 'work') {
-    const edit = el('button', 'icon-btn entry-edit');
-    edit.type = 'button';
-    edit.setAttribute('aria-label', `Изменить запись ${timeRange(entry.start, entry.end)}`);
-    edit.append(icon('pencil'));
-    edit.addEventListener('click', () => openEditor(entry.segment));
-    li.append(edit);
-  }
-
-  const time = el('span', 'entry-time', timeRange(entry.start, entry.end));
-  li.append(time);
-
-  const seg = entry.segment;
-  if (seg && seg.edited) {
-    const badge = el('button', 'edited', 'исправлено');
-    badge.type = 'button';
-    badge.setAttribute('aria-expanded', String(expanded.has(seg.id)));
-    badge.addEventListener('click', () => {
-      if (expanded.has(seg.id)) expanded.delete(seg.id); else expanded.add(seg.id);
-      renderEntries();
-    });
-    time.append(badge);
-    if (expanded.has(seg.id)) li.append(el('p', 'edited-detail', editedText(seg.edited)));
-  }
-  return li;
-}
-
-// «Исправлено 16.12.2026 в 01:10. Было: 08:00–09:45»
-function editedText(edited) {
-  const when = `Исправлено ${M.formatDate(M.dateKey(edited.at))} в ${M.formatTime(edited.at)}.`;
-  if (!edited.original) return `${when} Добавлено вручную.`;
-  const { start, end } = edited.original;
-  return `${when} Было: ${M.formatTime(start)}–${end === null ? 'не закрыто' : M.formatTime(end)}.`;
-}
-
-let shownEntries = []; // что сейчас нарисовано: чтобы понять, хватит ли обновить текст
-
-function renderEntries() {
-  const entries = M.dayEntries(segments, day, Date.now());
-  $('entries').replaceChildren(...entries.map(entryItem));
-  $('no-entries').hidden = entries.length > 0;
-  shownEntries = entries;
-}
-
-function updateEntries(now) {
-  const entries = M.dayEntries(segments, day, now);
-  const same = entries.length === shownEntries.length &&
-    entries.every((e, i) => e.type === shownEntries[i].type && (e.end === null) === (shownEntries[i].end === null));
-  if (!same) { renderEntries(); return; }
-  const items = $('entries').children;
-  entries.forEach((e, i) => {
-    items[i].querySelector('.entry-dur').textContent = M.formatDuration(e.duration);
-  });
-}
-
-// ---------- Кнопки ----------
 
 // Кнопки строим заново только при смене состояния, не каждую секунду,
 // иначе удержание «Стоп» сбрасывалось бы.
 function renderButtons() {
   const box = $('buttons');
-  const state = M.dayState(segments, day);
+  const state = M.dayState(todaySegments(), todayDay());
   if (state === M.IDLE || state === M.FINISHED) {
     box.replaceChildren(button('play', 'Старт', 'btn btn-orange btn-wide', () => DB.startSegment(today, Date.now())));
   } else {
@@ -159,14 +83,19 @@ function renderButtons() {
   }
 }
 
-function render() {
+function renderToday() {
   $('title').textContent = M.formatDayTitle(today);
   renderButtons();
-  renderEntries();
+  todayList.render(M.dayEntries(todaySegments(), todayDay(), Date.now()));
   renderNumbers();
 }
 
-// ---------- Действия ----------
+// ================= Действия =================
+
+function showError(text) {
+  if (view === 'stats') $('st-day-hint').textContent = text;
+  else $('error').textContent = text;
+}
 
 // Выполнить действие с базой и перерисовать экран. Ошибку показываем, а не теряем молча.
 async function act(action) {
@@ -177,7 +106,7 @@ async function act(action) {
     await action();
   } catch (error) {
     console.error(error);
-    $('error').textContent = 'Не удалось сохранить. Попробуй ещё раз.';
+    showError('Не удалось сохранить. Попробуй ещё раз.');
   }
   // busy снимаем только после перерисовки: пока на экране старые кнопки,
   // второе быстрое нажатие «Старт» не должно создать второй отрезок.
@@ -229,20 +158,22 @@ function holdButton(iconName, text, className, action) {
   return b;
 }
 
-// ---------- Правка и добавление записи ----------
+// ================= Правка и добавление записи (любой день) =================
 
-let editing = null; // отрезок, который правим; null — новая запись
+let editing = null;     // отрезок, который правим; null — новая запись
+let editorDate = today; // день, к которому относится запись
 
 // Время из поля ввода → момент. Если минуты не менялись, оставляем исходный момент
 // с секундами: иначе простое «Сохранить» без изменений срезало бы секунды и ставило «исправлено».
 function readTime(input, previous) {
   if (!input.value) return undefined;
   if (previous != null && input.value === M.formatTime(previous)) return previous;
-  return M.timeOnDate(today, input.value);
+  return M.timeOnDate(editorDate, input.value);
 }
 
-function openEditor(segment) {
+function openEditor(segment, date) {
   editing = segment;
+  editorDate = date;
   const running = segment !== null && segment.end === null;
   $('editor-title').textContent = segment ? 'Изменить запись' : 'Новая запись';
   $('ed-start').value = segment ? M.formatTime(segment.start) : '';
@@ -268,14 +199,15 @@ async function saveEditor(event) {
     return;
   }
   const now = Date.now();
+  const segments = data.segmentsByDate[editorDate] || [];
   const problem = M.checkSegment(segments, { id: editing ? editing.id : null, start, end }, now);
   if (problem) {
     $('ed-error').textContent = problem;
     return;
   }
   try {
-    if (editing) await DB.updateSegment(today, editing.id, start, end, now);
-    else await DB.addSegment(today, start, end, now);
+    if (editing) await DB.updateSegment(editorDate, editing.id, start, end, now);
+    else await DB.addSegment(editorDate, start, end, now);
     $('editor').close();
     await refresh();
   } catch (error) {
@@ -293,7 +225,7 @@ async function deleteFromEditor() {
     return;
   }
   try {
-    await DB.deleteSegment(today, editing.id);
+    await DB.deleteSegment(editorDate, editing.id);
     expanded.delete(editing.id);
     $('editor').close();
     await refresh();
@@ -306,21 +238,48 @@ async function deleteFromEditor() {
 $('editor-form').addEventListener('submit', saveEditor);
 $('ed-cancel').addEventListener('click', () => $('editor').close());
 $('ed-delete').addEventListener('click', deleteFromEditor);
-$('add').addEventListener('click', () => openEditor(null));
+$('add').addEventListener('click', () => openEditor(null, today));
 // Нажатие на затемнённый фон вокруг панели закрывает её
 $('editor').addEventListener('click', (event) => {
   if (event.target === $('editor')) $('editor').close();
 });
 
-// ---------- Заглушка «Статистики» (до конца этапа 4) ----------
+// ================= Экраны: «Сегодня» ↔ «Статистика» =================
 
-function soon(title) {
-  $('soon-title').textContent = title;
-  $('soon').showModal();
+function showView(name) {
+  view = name;
+  $('view-today').hidden = name !== 'today';
+  $('view-stats').hidden = name !== 'stats';
+  $('tab-today').classList.toggle('tab-active', name === 'today');
+  $('tab-stats').classList.toggle('tab-active', name === 'stats');
+  if (name === 'today') { $('tab-today').setAttribute('aria-current', 'page'); $('tab-stats').removeAttribute('aria-current'); }
+  else { $('tab-stats').setAttribute('aria-current', 'page'); $('tab-today').removeAttribute('aria-current'); }
+  window.scrollTo(0, 0);
+  if (name === 'stats') stats.open(); else renderToday();
 }
-$('tab-stats').addEventListener('click', () => soon('Статистика'));
 
-// ---------- Настройки ----------
+$('tab-today').addEventListener('click', () => showView('today'));
+$('tab-stats').addEventListener('click', () => showView('stats'));
+
+// Свайп влево-вправо переключает экраны (недели — только стрелками).
+// Не срабатывает в настройках, в открытых окнах, на «Стоп» и в полях ввода.
+let touch = null;
+document.addEventListener('touchstart', (event) => {
+  const blocked = event.touches.length !== 1 || !$('view-settings').hidden ||
+    document.querySelector('dialog[open]') || event.target.closest('.btn-hold, input');
+  touch = blocked ? null : { x: event.touches[0].clientX, y: event.touches[0].clientY };
+}, { passive: true });
+document.addEventListener('touchend', (event) => {
+  if (!touch) return;
+  const dx = event.changedTouches[0].clientX - touch.x;
+  const dy = event.changedTouches[0].clientY - touch.y;
+  touch = null;
+  if (Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy)) return; // короткий или вертикальный — не свайп
+  if (dx < 0 && view === 'today') showView('stats');
+  if (dx > 0 && view === 'stats') showView('today');
+}, { passive: true });
+
+// ================= Настройки =================
 
 // Экран настроек — это запись в истории браузера (pushState).
 // Поэтому кнопка «Назад» Android закрывает настройки, а не всё приложение.
@@ -331,13 +290,16 @@ function openSettings() {
 }
 
 function showSettings(open) {
-  // Уходим, а курсор ещё в поле нормы: blur() вызовет change — введённое сохранится
-  if (!open && document.activeElement === $('set-hours')) $('set-hours').blur();
+  // Уходим, а курсор ещё в поле: blur() вызовет change — введённое сохранится
+  if (!open && document.activeElement && document.activeElement.closest('#view-settings')) {
+    document.activeElement.blur();
+  }
   $('view-settings').hidden = !open;
-  $('view-today').hidden = open;
+  $('view-today').hidden = open || view !== 'today';
+  $('view-stats').hidden = open || view !== 'stats';
   $('tabbar').hidden = open;
   window.scrollTo(0, 0);
-  if (!open) refresh(); // вернулись — экран «Сегодня» с новой нормой
+  if (!open) refresh(); // вернулись — экран с новыми настройками
 }
 
 // «‹ Назад» на экране делает то же, что кнопка «Назад» телефона
@@ -345,74 +307,112 @@ $('settings-back').addEventListener('click', () => history.back());
 window.addEventListener('popstate', () => {
   if (!$('view-settings').hidden) showSettings(false);
 });
+document.querySelectorAll('.js-settings').forEach((b) => b.addEventListener('click', openSettings));
 
 function fillSettings() {
   $('set-hours').value = M.formatNumber(settings.weeklyHours);
-  $('set-hours-error').textContent = '';
-  $('set-saved').textContent = '';
+  $('set-balance').value = M.formatNumber(settings.startBalance);
+  $('set-start').value = settings.startDate || '';
+  ['set-hours-error', 'set-days-error', 'set-balance-error', 'set-saved', 'set-saved-2']
+    .forEach((id) => { $(id).textContent = ''; });
   renderDays();
   renderGoalLine(settings);
+  renderStartHint();
 }
 
-// Кнопки 1–7 для числа рабочих дней
+// Кнопки Пн–Вс: каждую можно включить или выключить
+const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0];
 function renderDays() {
-  const buttons = [];
-  for (let n = 1; n <= 7; n++) {
-    const b = el('button', null, String(n));
+  $('set-days').replaceChildren(...MONDAY_FIRST.map((wd, i) => {
+    const b = el('button', null, W.WEEKDAY_SHORT[i]);
     b.type = 'button';
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', String(n === settings.workDays));
-    b.addEventListener('click', () => saveSettings({ workDays: n }));
-    buttons.push(b);
+    b.setAttribute('aria-pressed', String(settings.workWeekdays.includes(wd)));
+    b.addEventListener('click', () => toggleDay(wd));
+    return b;
+  }));
+}
+
+function toggleDay(wd) {
+  const on = settings.workWeekdays.includes(wd);
+  const next = MONDAY_FIRST.filter((d) => (d === wd ? !on : settings.workWeekdays.includes(d)));
+  if (next.length === 0) {
+    $('set-days-error').textContent = 'Нужен хотя бы один рабочий день.';
+    return;
   }
-  $('set-days').replaceChildren(...buttons);
+  $('set-days-error').textContent = '';
+  saveSettings({ workWeekdays: next }, 'set-saved');
 }
 
 function renderGoalLine(values) {
-  $('set-goal').textContent = M.formatHoursMinutes(M.dayGoal(values));
+  const n = values.workWeekdays.length;
+  $('set-goal').textContent = `${M.formatHoursMinutes(M.dayGoal(values))} (${n} ${n === 1 ? 'день' : n < 5 ? 'дня' : 'дней'})`;
 }
 
-// Сохранить сразу и коротко показать «Сохранено»
+function renderStartHint() {
+  const first = W.startDateOf({ ...settings, startDate: null }, data.segmentsByDate);
+  $('set-start-hint').textContent = settings.startDate
+    ? 'Дни до этой даты на сальдо не влияют.'
+    : `Сейчас: с первой записи${first ? ` — ${M.formatDate(first)}` : ' (записей пока нет)'}.`;
+  $('set-start-reset').hidden = !settings.startDate;
+}
+
+// Сохранить сразу и коротко показать «Сохранено» в нужной карточке
 let savedTimer = null;
-async function saveSettings(changes) {
+async function saveSettings(changes, flashId) {
   try {
     for (const [key, value] of Object.entries(changes)) await DB.saveSetting(key, value);
     settings = { ...settings, ...changes };
     renderDays();
     renderGoalLine(settings);
-    $('set-saved').textContent = 'Сохранено';
+    renderStartHint();
+    $(flashId).textContent = 'Сохранено';
     clearTimeout(savedTimer);
-    savedTimer = setTimeout(() => { $('set-saved').textContent = ''; }, 1500);
+    savedTimer = setTimeout(() => { $(flashId).textContent = ''; }, 1500);
   } catch (error) {
     console.error(error);
-    $('set-saved').textContent = 'Не удалось сохранить. Попробуй ещё раз.';
+    $(flashId).textContent = 'Не удалось сохранить. Попробуй ещё раз.';
   }
 }
 
-const hoursInput = $('set-hours');
-// Пока печатаешь — цель дня пересчитывается для подсказки, но ещё не сохраняется
-hoursInput.addEventListener('input', () => {
-  const hours = M.parseWeeklyHours(hoursInput.value);
+// Числовое поле: проверка и сохранение, когда уходишь из поля (событие change)
+function numberSetting(inputId, errorId, parse, key, errorText, flashId) {
+  const input = $(inputId);
+  input.addEventListener('change', () => {
+    const value = parse(input.value);
+    if (value === null) {
+      $(errorId).textContent = errorText;
+      renderGoalLine(settings);
+      return;
+    }
+    $(errorId).textContent = '';
+    input.value = M.formatNumber(value);
+    if (value !== settings[key]) saveSettings({ [key]: value }, flashId);
+  });
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') input.blur();
+  });
+}
+
+numberSetting('set-hours', 'set-hours-error', M.parseWeeklyHours, 'weeklyHours',
+  'Введи число часов от 1 до 80, например 30 или 37,5.', 'set-saved');
+numberSetting('set-balance', 'set-balance-error', M.parseBalance, 'startBalance',
+  'Введи часы, например 12,5 или -3.', 'set-saved-2');
+
+// Пока печатаешь норму — цель дня пересчитывается для подсказки, но ещё не сохраняется
+$('set-hours').addEventListener('input', () => {
+  const hours = M.parseWeeklyHours($('set-hours').value);
   if (hours !== null) renderGoalLine({ ...settings, weeklyHours: hours });
 });
-// change срабатывает, когда уходишь из поля (или жмёшь «Готово» на клавиатуре)
-hoursInput.addEventListener('change', () => {
-  const hours = M.parseWeeklyHours(hoursInput.value);
-  if (hours === null) {
-    $('set-hours-error').textContent = 'Введи число часов от 1 до 80, например 30 или 37,5.';
-    renderGoalLine(settings);
-    return;
-  }
-  $('set-hours-error').textContent = '';
-  hoursInput.value = M.formatNumber(hours);
-  if (hours !== settings.weeklyHours) saveSettings({ weeklyHours: hours });
-});
-hoursInput.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter') hoursInput.blur();
-});
-$('settings').addEventListener('click', openSettings);
 
-// ---------- Незакрытая смена ----------
+$('set-start').addEventListener('change', () => {
+  saveSettings({ startDate: $('set-start').value || null }, 'set-saved-2');
+});
+$('set-start-reset').addEventListener('click', () => {
+  $('set-start').value = '';
+  saveSettings({ startDate: null }, 'set-saved-2');
+});
+
+// ================= Незакрытая смена =================
 
 function yesterdayKey() {
   const d = new Date();
@@ -474,7 +474,7 @@ async function checkUnclosed() {
   }
 }
 
-// ---------- Обновление экрана ----------
+// ================= Обновление =================
 
 // Прочитать всё из базы и перерисовать. Если обновление уже идёт, второе не запускаем:
 // иначе вопрос о незакрытой смене мог бы появиться дважды.
@@ -486,12 +486,14 @@ function refresh() {
       if (newDay !== today) expanded.clear();
       today = newDay;
       await checkUnclosed();
-      settings = M.withDefaults(await DB.loadSettings());
-      ({ segments, day } = await DB.loadDay(today));
-      render();
+      const all = await DB.loadEverything();
+      data = all;
+      settings = M.withDefaults(all.settings);
+      if (!$('view-settings').hidden) return; // в настройках поля не трогаем: там печатают
+      if (view === 'stats') stats.render(); else renderToday();
     })().catch((error) => {
       console.error(error);
-      $('error').textContent = 'Не удалось прочитать данные.';
+      showError('Не удалось прочитать данные.');
     }).finally(() => { refreshing = null; });
   }
   return refreshing;
@@ -499,8 +501,9 @@ function refresh() {
 
 // Каждую секунду: обновить цифры. Если наступили новые сутки — полное обновление.
 setInterval(() => {
-  if (refreshing) return;
+  if (refreshing || !$('view-settings').hidden) return;
   if (M.dateKey(Date.now()) !== today) refresh();
+  else if (view === 'stats') stats.tick();
   else renderNumbers();
 }, 1000);
 
@@ -515,7 +518,7 @@ refresh();
 // Установленному приложению Chrome обычно разрешает это без вопросов.
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 
-// ---------- Service Worker ----------
+// ================= Service Worker =================
 
 // Спрашиваем у активного Service Worker номер версии.
 // MessageChannel — «труба» с двумя концами: один отдаём SW, на другом ждём ответ.
