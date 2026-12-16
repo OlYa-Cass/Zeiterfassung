@@ -6,6 +6,7 @@ import * as DB from './db.js';
 import { $, el, icon, EntryList, expanded } from './ui.js';
 import { createStats } from './stats.js';
 import * as CSV from './csv.js';
+import * as BK from './backup.js';
 
 const HOLD_MS = 1000; // «Стоп» нужно удерживать 1 секунду
 
@@ -91,6 +92,7 @@ function renderToday() {
   renderButtons();
   todayList.render(M.dayEntries(todaySegments(), todayDay(), Date.now()));
   renderNumbers();
+  renderBackupHint();
 }
 
 // ================= Действия =================
@@ -316,12 +318,13 @@ function fillSettings() {
   $('set-hours').value = M.formatNumber(settings.weeklyHours);
   $('set-balance').value = M.formatNumber(settings.startBalance);
   $('set-start').value = settings.startDate || '';
-  ['set-hours-error', 'set-days-error', 'set-balance-error', 'set-saved', 'set-saved-2']
+  ['set-hours-error', 'set-days-error', 'set-balance-error', 'set-saved', 'set-saved-2', 'bk-error', 'bk-saved']
     .forEach((id) => { $(id).textContent = ''; });
   renderDays();
   renderGoalLine(settings);
   renderStartHint();
   fillExport();
+  renderBackup();
 }
 
 // Кнопки Пн–Вс: каждую можно включить или выключить
@@ -449,36 +452,151 @@ async function makeFile() {
   return new File(['﻿' + text], CSV.fileName(from, to), { type: 'text/csv' });
 }
 
-// «Поделиться» — системное меню Android (почта, мессенджеры, Drive).
-// Есть не во всех браузерах, поэтому кнопку показываем, только если телефон умеет делиться файлами.
-const probe = new File([''], 'probe.csv', { type: 'text/csv' });
-$('ex-share').hidden = !(navigator.canShare && navigator.canShare({ files: [probe] }));
+fileButtons('ex', makeFile);
 
-$('ex-share').addEventListener('click', async () => {
+// ================= Файлы: «Поделиться» и «Скачать» (для CSV и для копии) =================
+
+// Может ли телефон поделиться файлом такого типа. Chrome на Android делится не любыми
+// файлами, а только из своего списка (CSV, TXT, PDF, картинки…), поэтому проверяем заранее.
+function canShareType(name, type) {
+  return Boolean(navigator.canShare && navigator.canShare({ files: [new File([''], name, { type })] }));
+}
+
+// «Поделиться» — системное меню Android (почта, мессенджеры, Drive).
+// true — файл отдан; false — человек закрыл меню, ничего не выбрав (это не ошибка).
+async function shareFile(file) {
   try {
-    const file = await makeFile();
-    if (file) await navigator.share({ files: [file], title: file.name });
+    await navigator.share({ files: [file], title: file.name });
+    return true;
   } catch (error) {
-    if (error.name === 'AbortError') return; // закрыл меню, ничего не выбрав — это не ошибка
-    console.error(error);
-    $('ex-error').textContent = 'Не удалось поделиться. Попробуй «Скачать».';
+    if (error.name === 'AbortError') return false;
+    throw error;
   }
-});
+}
 
 // «Скачать» — временная ссылка на файл в памяти и «нажатие» на неё
-$('ex-download').addEventListener('click', async () => {
+function downloadFile(file) {
+  const url = URL.createObjectURL(file);
+  const link = el('a');
+  link.href = url;
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000); // освободить память чуть позже
+}
+
+// Подключить пару кнопок {prefix}-share / {prefix}-download.
+// make(forShare) собирает файл (или null, если сообщение об ошибке уже показано);
+// done() — что сделать после успешной отдачи файла.
+function fileButtons(prefix, make, canShare = () => canShareType('probe.csv', 'text/csv'), done = () => {}) {
+  const error = $(`${prefix}-error`);
+  $(`${prefix}-share`).hidden = !canShare();
+  $(`${prefix}-share`).addEventListener('click', async () => {
+    try {
+      const file = await make(true);
+      if (file && await shareFile(file)) await done();
+    } catch (e) {
+      console.error(e);
+      error.textContent = 'Не удалось поделиться. Попробуй «Скачать».';
+    }
+  });
+  $(`${prefix}-download`).addEventListener('click', async () => {
+    try {
+      const file = await make(false);
+      if (!file) return;
+      downloadFile(file);
+      await done();
+    } catch (e) {
+      console.error(e);
+      error.textContent = 'Не удалось создать файл. Попробуй ещё раз.';
+    }
+  });
+}
+
+// ================= Резервная копия =================
+
+const BACKUP_JSON = 'application/json';
+// Если .json делиться нельзя, через «Поделиться» отдаём ту же копию как .txt
+const shareJson = () => canShareType('probe.json', BACKUP_JSON);
+const shareAny = () => shareJson() || canShareType('probe.txt', 'text/plain');
+
+async function makeBackupFile(forShare) {
+  $('bk-error').textContent = '';
+  const now = Date.now();
+  const text = JSON.stringify(BK.makeBackup(await DB.dumpAll(), now));
+  const name = BK.backupFileName(now);
+  if (forShare && !shareJson()) return new File([text], name.replace(/\.json$/, '.txt'), { type: 'text/plain' });
+  return new File([text], name, { type: BACKUP_JSON });
+}
+
+// Копия отдана — запомнить дату (это настройка телефона, в файл копии она не попадает)
+async function backupDone() {
+  await saveSettings({ lastBackup: Date.now() }, 'bk-saved');
+  renderBackup();
+}
+
+fileButtons('bk', makeBackupFile, shareAny, backupDone);
+
+// Сколько дней без копии (или null) — для настроек и для «Сегодня»
+const backupDueDays = () => BK.backupDue(settings.lastBackup, data.segmentsByDate, today);
+
+function renderBackup() {
+  $('bk-last').textContent = settings.lastBackup
+    ? `Последняя копия: ${M.formatDate(M.dateKey(settings.lastBackup))} ${M.formatTime(settings.lastBackup)}`
+    : 'Копий ещё не было.';
+  const due = backupDueDays();
+  $('bk-due').textContent = due ? `Копия не делалась ${BK.daysText(due)}.` : '';
+}
+
+function renderBackupHint() {
+  const due = backupDueDays();
+  const hint = $('backup-hint');
+  hint.hidden = !due;
+  hint.textContent = due ? `Копия не делалась ${BK.daysText(due)} — сохранить` : '';
+}
+
+// Напоминание на «Сегодня» → настройки, сразу к карточке копии
+$('backup-hint').addEventListener('click', () => {
+  openSettings();
+  $('backup-card').scrollIntoView();
+});
+
+// Восстановление: выбрать файл → проверить → спросить → заменить всё
+let pendingBackup = null;
+$('bk-restore').addEventListener('click', () => {
+  $('bk-error').textContent = '';
+  $('bk-file').value = ''; // чтобы тот же файл можно было выбрать ещё раз
+  $('bk-file').click();
+});
+
+$('bk-file').addEventListener('change', async () => {
+  const file = $('bk-file').files[0];
+  if (!file) return;
+  const { backup, error } = BK.parseBackup(await file.text());
+  if (error) {
+    $('bk-error').textContent = error;
+    return;
+  }
+  pendingBackup = backup;
+  const info = BK.describeBackup(backup);
+  $('rs-created').textContent = info.created;
+  $('rs-days').textContent = info.days;
+  $('rs-error').textContent = '';
+  $('restore').showModal();
+});
+
+$('rs-confirm').addEventListener('click', async () => {
   try {
-    const file = await makeFile();
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    const link = el('a');
-    link.href = url;
-    link.download = file.name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10000); // освободить память чуть позже
+    await DB.replaceAll(pendingBackup);
+    pendingBackup = null;
+    $('restore').close();
+    expanded.clear();
+    await refresh();            // перечитать базу: новые записи и настройки
+    fillSettings();             // и показать их в настройках
+    clearTimeout(savedTimer);   // иначе таймер от прежнего «Сохранено» сотрёт и эту надпись
+    $('bk-saved').textContent = 'Данные восстановлены';
   } catch (error) {
     console.error(error);
-    $('ex-error').textContent = 'Не удалось создать файл. Попробуй ещё раз.';
+    $('rs-error').textContent = 'Не удалось восстановить. Данные на телефоне не изменились.';
   }
 });
 

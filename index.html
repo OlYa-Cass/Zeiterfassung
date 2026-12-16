@@ -73,6 +73,9 @@
       <p id="error" class="note note-error" role="alert"></p>
     </section>
 
+    <!-- Напоминание о резервной копии: нажатие открывает настройки -->
+    <button id="backup-hint" class="unclosed-hint" type="button" hidden></button>
+
     <section class="card entries-card">
       <h2 class="card-title">Записи за день</h2>
       <ol id="entries" class="entries"></ol>
@@ -194,6 +197,23 @@
         <p id="set-saved-2" class="saved" aria-live="polite"></p>
       </section>
 
+      <section id="backup-card" class="card settings-card">
+        <h2 class="card-title">Резервная копия</h2>
+        <p class="setting-hint">Все данные одним файлом. Сохрани его в Google Drive, на почту или в «Загрузки» —
+          если телефон потеряется или сломается, данные можно будет вернуть.</p>
+        <p id="bk-last" class="backup-last"></p>
+        <p id="bk-due" class="note note-error setting-note"></p>
+        <div class="export-actions">
+          <button id="bk-share" class="btn btn-orange" type="button" hidden>Поделиться</button>
+          <button id="bk-download" class="btn btn-outline" type="button">Скачать</button>
+        </div>
+        <button id="bk-restore" class="btn-link restore-link" type="button">Восстановить из файла</button>
+        <!-- Настоящий выбор файла спрятан; открываем его кнопкой выше -->
+        <input id="bk-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
+        <p id="bk-error" class="note note-error setting-note" role="alert"></p>
+        <p id="bk-saved" class="saved" aria-live="polite"></p>
+      </section>
+
       <section class="card settings-card">
         <h2 class="card-title">Выгрузка для работодателя</h2>
         <p class="setting-hint">Таблица CSV для Excel: один день — одна строка, заголовки по-немецки.</p>
@@ -256,6 +276,20 @@
       </div>
       <p id="unclosed-error" class="note note-error" role="alert"></p>
       <button class="btn btn-orange btn-wide" type="submit">Сохранить</button>
+    </form>
+  </dialog>
+
+  <!-- Подтверждение восстановления: данные на телефоне будут заменены -->
+  <dialog id="restore" class="sheet">
+    <form method="dialog">
+      <h2 class="sheet-title">Восстановить из копии?</h2>
+      <p class="sheet-text">Копия от <strong id="rs-created"></strong>: <span id="rs-days"></span>.</p>
+      <p class="sheet-text">Все данные на этом телефоне будут заменены данными из копии. Отменить это нельзя.</p>
+      <p id="rs-error" class="note note-error" role="alert"></p>
+      <div class="sheet-actions">
+        <button class="btn btn-outline" value="cancel">Отмена</button>
+        <button id="rs-confirm" class="btn btn-alarm" type="button">Заменить</button>
+      </div>
     </form>
   </dialog>
 

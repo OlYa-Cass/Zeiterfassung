@@ -202,6 +202,34 @@ export function reopenWeek(monday) {
   });
 }
 
+// ---- Резервная копия (этап 6) ----
+
+const ALL_STORES = ['segments', 'days', 'weeks', 'settings'];
+
+// Содержимое всех хранилищ как есть — для файла копии
+export function dumpAll() {
+  return transaction(ALL_STORES, 'readonly', async (tx) => {
+    const dump = {};
+    for (const name of ALL_STORES) dump[name] = await done(tx.objectStore(name).getAll());
+    return dump;
+  });
+}
+
+// Заменить ВСЕ данные данными из копии. Одна транзакция: если что-то не запишется,
+// не запишется ничего, и на телефоне останутся старые данные, а не половина новых.
+// Дата последней копии — свойство этого телефона, она из копии не берётся и не стирается.
+export function replaceAll(dump) {
+  return transaction(ALL_STORES, 'readwrite', async (tx) => {
+    const lastBackup = await done(tx.objectStore('settings').get('lastBackup'));
+    for (const name of ALL_STORES) {
+      const store = tx.objectStore(name);
+      await done(store.clear());
+      for (const record of dump[name]) await done(store.put(record));
+    }
+    if (lastBackup) await done(tx.objectStore('settings').put(lastBackup));
+  });
+}
+
 // ---- Правка записей (этап 3) ----
 
 // Общая обёртка для правки, добавления и удаления: после изменения отрезков

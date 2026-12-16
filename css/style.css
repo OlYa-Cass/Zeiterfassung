@@ -468,6 +468,13 @@ button { font: inherit; color: inherit; }
   cursor: pointer;
 }
 
+/* ---- Резервная копия (в настройках) ---- */
+.backup-last { margin-top: 10px; font-weight: 700; }
+.restore-link { display: block; margin: 8px auto 0; }
+/* «Заменить» стирает данные — красная кнопка, как «Точно удалить?» */
+.btn-alarm { background: var(--alarm); color: var(--white); }
+.sheet-actions .btn { flex: 1; }
+
 /* ---- Выгрузка CSV (в настройках) ---- */
 .preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 10px; }
 .chip {

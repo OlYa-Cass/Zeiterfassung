@@ -20,6 +20,7 @@
     import * as M from '../js/model.js';
     import * as W from '../js/week.js';
     import * as CSV from '../js/csv.js';
+    import * as BK from '../js/backup.js';
 
     const results = document.getElementById('results');
     let failed = 0;
@@ -271,6 +272,33 @@
       check('CSV: -0,00 не бывает', CSV.decimalHours(-1000), '0,00');
     }
 
+    // ---- Этап 6: резервная копия (без базы) ----
+    {
+      const ok = { app: 'zeiterfassung', format: 1, createdAt: t('10:30'),
+        segments: [{ id: 1, date: '2026-12-01', start: 1, end: 2 }, { id: 2, date: '2026-12-15', start: 3, end: null }],
+        days: [{ date: '2026-12-01' }], weeks: [{ week: '2026-11-30', balance: 0 }], settings: [{ key: 'weeklyHours', value: 30 }] };
+      const bad = (change) => BK.parseBackup(JSON.stringify({ ...ok, ...change })).error;
+      check('копия: проверка проходит', Boolean(BK.parseBackup(JSON.stringify(ok)).backup), true);
+      check('копия: BOM в начале не мешает', Boolean(BK.parseBackup('﻿' + JSON.stringify(ok)).backup), true);
+      check('копия: не JSON', BK.parseBackup('Datum;Tag').error, 'Это не файл копии: его не получается прочитать.');
+      check('копия: чужой JSON', bad({ app: 'other' }), 'Это не копия Zeiterfassung.');
+      check('копия: другой формат', bad({ format: 2 }), 'Копия сделана другой версией приложения. Обнови приложение.');
+      check('копия: нет списка', bad({ days: null }), 'Файл копии повреждён. Попробуй другую копию.');
+      check('копия: конец раньше начала', bad({ segments: [{ id: 1, date: '2026-12-01', start: 5, end: 2 }] }), 'Файл копии повреждён. Попробуй другую копию.');
+      check('копия: плохая дата', bad({ days: [{ date: '1.12.2026' }] }), 'Файл копии повреждён. Попробуй другую копию.');
+      check('копия: описание', BK.describeBackup(ok), { created: '16.12.2026 10:30', days: '2 дня с записями, 01.12.2026 – 15.12.2026' });
+      check('копия: описание пустой', BK.describeBackup({ ...ok, segments: [] }).days, 'записей нет');
+      check('копия: имя файла', BK.backupFileName(t('10:30')), 'Zeiterfassung_Kopie_2026-12-16.json');
+
+      const recs = { '2026-12-01': [{}], '2026-12-03': [] };
+      check('напоминание: записей нет — молчим', BK.backupDue(null, { '2026-12-01': [] }, D), null);
+      check('напоминание: копий не было, 15 дней от первой записи', BK.backupDue(null, recs, D), 15);
+      check('напоминание: копия 6 дней назад — рано', BK.backupDue(M.timeOnDate('2026-12-10', '23:00'), recs, D), null);
+      check('напоминание: копия ровно 7 дней назад', BK.backupDue(M.timeOnDate('2026-12-09', '08:00'), recs, D), 7);
+      check('склонение дней', [1, 2, 5, 11, 21, 22, 25, 112].map(BK.daysText),
+        ['1 день', '2 дня', '5 дней', '11 дней', '21 день', '22 дня', '25 дней', '112 дней']);
+    }
+
     // ---- База (только localhost) ----
     // Стереть базу; Promise с ошибкой, если браузер не дал это сделать
     const dropDb = (name) => new Promise((res, rej) => {
@@ -402,6 +430,31 @@
       await DB.reopenWeek('2030-01-07');
       ev = await DB.loadEverything();
       check('БД: «Открыть снова» убирает неделю', ev.weeks, []);
+
+      // ---- Этап 6: резервная копия ----
+      await DB.closeWeek({ week: '2030-01-07', closedAt: 1, balance: H, weeklyHours: 30, workWeekdays: [1, 2, 3, 4, 5] });
+      await DB.saveSetting('lastBackup', 111);
+      const before = await DB.loadEverything();
+      const copy = BK.makeBackup(await DB.dumpAll(), 222);
+      check('копия: дата последней копии в файл не попадает', copy.settings.some((r) => r.key === 'lastBackup'), false);
+      const parsed = BK.parseBackup(JSON.stringify(copy));
+      check('копия: свой файл проходит проверку', Boolean(parsed.backup), true);
+
+      // Портим данные на «телефоне», потом восстанавливаем из копии
+      await DB.addSegment('2030-03-01', M.timeOnDate('2030-03-01', '08:00'), M.timeOnDate('2030-03-01', '09:00'), 1);
+      await DB.reopenWeek('2030-01-07');
+      await DB.saveSetting('weeklyHours', 10);
+      await DB.saveSetting('lastBackup', 333);
+      await DB.replaceAll(parsed.backup);
+      const after = await DB.loadEverything();
+      check('восстановление: лишняя запись исчезла', after.segmentsByDate['2030-03-01'], undefined);
+      check('восстановление: записи, дни и недели как в копии',
+        [after.segmentsByDate, after.daysByDate, after.weeks], [before.segmentsByDate, before.daysByDate, before.weeks]);
+      check('восстановление: настройки из копии, дата копии — с телефона',
+        after.settings, { ...before.settings, lastBackup: 333 });
+      await DB.startSegment('2030-03-02', M.timeOnDate('2030-03-02', '08:00'));
+      const ids = Object.values((await DB.loadEverything()).segmentsByDate).flat().map((s) => s.id);
+      check('восстановление: новые записи получают новые номера', new Set(ids).size, ids.length);
 
       // Убрать за собой: закрыть соединение и стереть тестовую базу
       (await DB.openDb()).close();
