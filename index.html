@@ -27,6 +27,8 @@
     <symbol id="i-bars" viewBox="0 0 24 24"><g fill="currentColor"><rect x="4" y="11" width="3.5" height="8" rx="1.2"/><rect x="10.25" y="5" width="3.5" height="14" rx="1.2"/><rect x="16.5" y="8.5" width="3.5" height="10.5" rx="1.2"/></g></symbol>
   </svg>
 
+  <!-- ===== Экран «Сегодня» ===== -->
+  <div id="view-today">
   <header class="topbar">
     <h1 id="title" class="topbar-title">Сегодня</h1>
     <button id="settings" class="icon-btn" type="button" aria-label="Настройки">
@@ -76,10 +78,46 @@
       <button id="add" class="btn btn-outline btn-wide" type="button">+ Добавить запись</button>
     </section>
 
-    <p class="version">Версия <span id="version">—</span></p>
   </main>
+  </div>
 
-  <nav class="tabbar" aria-label="Экраны">
+  <!-- ===== Экран «Настройки» ===== -->
+  <div id="view-settings" hidden>
+    <header class="topbar topbar-sub">
+      <button id="settings-back" class="back-btn" type="button">‹ Назад</button>
+      <h1 class="topbar-title">Настройки</h1>
+    </header>
+    <main class="screen screen-plain">
+      <section class="card settings-card">
+        <h2 class="card-title">Норма</h2>
+
+        <label class="setting" for="set-hours">
+          <span class="setting-name">Недельная норма</span>
+          <span class="setting-input">
+            <input id="set-hours" type="text" inputmode="decimal" autocomplete="off">
+            <span class="unit">ч</span>
+          </span>
+        </label>
+        <p id="set-hours-error" class="note note-error setting-note" role="alert"></p>
+
+        <div class="setting setting-stack">
+          <span id="days-label" class="setting-name">Рабочих дней в неделе</span>
+          <!-- Кнопки 1–7: выбрана ровно одна, как радиокнопки -->
+          <div id="set-days" class="segmented" role="radiogroup" aria-labelledby="days-label"></div>
+        </div>
+
+        <p class="goal-line">Цель дня: <strong id="set-goal">6 ч 00 мин</strong></p>
+        <p id="set-saved" class="saved" aria-live="polite"></p>
+      </section>
+
+      <section class="card settings-card">
+        <h2 class="card-title">О приложении</h2>
+        <p class="setting"><span class="setting-name">Версия</span><span id="version" class="setting-value">—</span></p>
+      </section>
+    </main>
+  </div>
+
+  <nav id="tabbar" class="tabbar" aria-label="Экраны">
     <button class="tab tab-active" type="button" aria-current="page">
       <svg class="icon"><use href="#i-clock"/></svg>Сегодня
     </button>
@@ -119,11 +157,11 @@
     </form>
   </dialog>
 
-  <!-- Заглушка для «Статистики» и настроек до этапа 4 -->
+  <!-- Заглушка для «Статистики», пока она не готова (этап 4) -->
   <dialog id="soon" class="sheet">
     <form method="dialog">
       <h2 id="soon-title" class="sheet-title"></h2>
-      <p class="sheet-text">Появится на этапе 4.</p>
+      <p class="sheet-text">Появится позже на этапе 4.</p>
       <button class="btn btn-outline btn-wide">Понятно</button>
     </form>
   </dialog>

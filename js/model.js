@@ -12,9 +12,34 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const pad = (n) => String(n).padStart(2, '0');
 
-// Цель дня = недельная норма / рабочие дни. Пока по умолчанию 40 ч / 5;
-// настройки нормы появятся на этапе 4.
-export const DAY_GOAL = 8 * HOUR;
+// ---- Настройки нормы ----
+
+// Значения по умолчанию: действуют, пока в настройках ничего не сохранено.
+export const DEFAULT_SETTINGS = { weeklyHours: 30, workDays: 5 };
+
+// Сохранённые настройки поверх значений по умолчанию.
+export function withDefaults(saved) {
+  return { ...DEFAULT_SETTINGS, ...saved };
+}
+
+// Цель дня = недельная норма / рабочие дни (30 ч / 5 = 6 ч), в миллисекундах.
+export function dayGoal(settings) {
+  return Math.round((settings.weeklyHours / settings.workDays) * HOUR);
+}
+
+// Текст из поля «Недельная норма» → число часов, или null, если ввод неверный.
+// Принимаем и запятую, и точку: '37,5' и '37.5' → 37.5
+export function parseWeeklyHours(text) {
+  const clean = String(text).trim().replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(clean)) return null;
+  const hours = Number(clean);
+  return hours >= 1 && hours <= 80 ? hours : null;
+}
+
+// 37.5 → '37,5'; 30 → '30' (десятичная запятая, как принято у нас)
+export function formatNumber(n) {
+  return String(Math.round(n * 100) / 100).replace('.', ',');
+}
 // Дольше этого смена считается слишком длинной: таймер краснеет.
 export const LONG_SHIFT = 10 * HOUR;
 

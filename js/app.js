@@ -10,6 +10,7 @@ const $ = (id) => document.getElementById(id);
 let today = M.dateKey(Date.now());
 let segments = [];
 let day = null;
+let settings = M.withDefaults({}); // норма: из базы, пока не прочитали — по умолчанию
 let busy = false;              // пока идёт запись в базу, новые нажатия игнорируем
 const expanded = new Set();    // id записей, у которых раскрыто «исправлено»
 
@@ -51,18 +52,19 @@ function renderNumbers() {
   const now = Date.now();
   const state = M.dayState(segments, day);
   const { work, pause } = M.dayTotals(segments, day, now);
+  const goal = M.dayGoal(settings);
 
   const clock = $('clock');
   clock.textContent = M.formatClock(work);
   clock.classList.toggle('clock-frozen', state === M.PAUSED);
   clock.classList.toggle('clock-long', work > M.LONG_SHIFT);
 
-  $('goal').textContent = work < M.DAY_GOAL
-    ? `цель ${M.formatHoursMinutes(M.DAY_GOAL)}`
-    : `+${M.formatHoursMinutes(work - M.DAY_GOAL)} сверх цели`;
+  $('goal').textContent = work < goal
+    ? `цель ${M.formatHoursMinutes(goal)}`
+    : `+${M.formatHoursMinutes(work - goal)} сверх цели`;
 
   // Набранное кольцо остаётся полным, время идёт дальше
-  setRing($('ring-work'), work / M.DAY_GOAL);
+  setRing($('ring-work'), work / goal);
   setRing($('ring-pause'), pause / M.pauseRequired(work));
 
   $('work-sum').textContent = M.formatDuration(work);
@@ -310,14 +312,105 @@ $('editor').addEventListener('click', (event) => {
   if (event.target === $('editor')) $('editor').close();
 });
 
-// ---------- Заглушки до этапа 4 ----------
+// ---------- Заглушка «Статистики» (до конца этапа 4) ----------
 
 function soon(title) {
   $('soon-title').textContent = title;
   $('soon').showModal();
 }
 $('tab-stats').addEventListener('click', () => soon('Статистика'));
-$('settings').addEventListener('click', () => soon('Настройки'));
+
+// ---------- Настройки ----------
+
+// Экран настроек — это запись в истории браузера (pushState).
+// Поэтому кнопка «Назад» Android закрывает настройки, а не всё приложение.
+function openSettings() {
+  fillSettings();
+  showSettings(true);
+  history.pushState({ screen: 'settings' }, '');
+}
+
+function showSettings(open) {
+  // Уходим, а курсор ещё в поле нормы: blur() вызовет change — введённое сохранится
+  if (!open && document.activeElement === $('set-hours')) $('set-hours').blur();
+  $('view-settings').hidden = !open;
+  $('view-today').hidden = open;
+  $('tabbar').hidden = open;
+  window.scrollTo(0, 0);
+  if (!open) refresh(); // вернулись — экран «Сегодня» с новой нормой
+}
+
+// «‹ Назад» на экране делает то же, что кнопка «Назад» телефона
+$('settings-back').addEventListener('click', () => history.back());
+window.addEventListener('popstate', () => {
+  if (!$('view-settings').hidden) showSettings(false);
+});
+
+function fillSettings() {
+  $('set-hours').value = M.formatNumber(settings.weeklyHours);
+  $('set-hours-error').textContent = '';
+  $('set-saved').textContent = '';
+  renderDays();
+  renderGoalLine(settings);
+}
+
+// Кнопки 1–7 для числа рабочих дней
+function renderDays() {
+  const buttons = [];
+  for (let n = 1; n <= 7; n++) {
+    const b = el('button', null, String(n));
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(n === settings.workDays));
+    b.addEventListener('click', () => saveSettings({ workDays: n }));
+    buttons.push(b);
+  }
+  $('set-days').replaceChildren(...buttons);
+}
+
+function renderGoalLine(values) {
+  $('set-goal').textContent = M.formatHoursMinutes(M.dayGoal(values));
+}
+
+// Сохранить сразу и коротко показать «Сохранено»
+let savedTimer = null;
+async function saveSettings(changes) {
+  try {
+    for (const [key, value] of Object.entries(changes)) await DB.saveSetting(key, value);
+    settings = { ...settings, ...changes };
+    renderDays();
+    renderGoalLine(settings);
+    $('set-saved').textContent = 'Сохранено';
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(() => { $('set-saved').textContent = ''; }, 1500);
+  } catch (error) {
+    console.error(error);
+    $('set-saved').textContent = 'Не удалось сохранить. Попробуй ещё раз.';
+  }
+}
+
+const hoursInput = $('set-hours');
+// Пока печатаешь — цель дня пересчитывается для подсказки, но ещё не сохраняется
+hoursInput.addEventListener('input', () => {
+  const hours = M.parseWeeklyHours(hoursInput.value);
+  if (hours !== null) renderGoalLine({ ...settings, weeklyHours: hours });
+});
+// change срабатывает, когда уходишь из поля (или жмёшь «Готово» на клавиатуре)
+hoursInput.addEventListener('change', () => {
+  const hours = M.parseWeeklyHours(hoursInput.value);
+  if (hours === null) {
+    $('set-hours-error').textContent = 'Введи число часов от 1 до 80, например 30 или 37,5.';
+    renderGoalLine(settings);
+    return;
+  }
+  $('set-hours-error').textContent = '';
+  hoursInput.value = M.formatNumber(hours);
+  if (hours !== settings.weeklyHours) saveSettings({ weeklyHours: hours });
+});
+hoursInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') hoursInput.blur();
+});
+$('settings').addEventListener('click', openSettings);
 
 // ---------- Незакрытая смена ----------
 
@@ -393,6 +486,7 @@ function refresh() {
       if (newDay !== today) expanded.clear();
       today = newDay;
       await checkUnclosed();
+      settings = M.withDefaults(await DB.loadSettings());
       ({ segments, day } = await DB.loadDay(today));
       render();
     })().catch((error) => {

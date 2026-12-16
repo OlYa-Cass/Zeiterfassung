@@ -134,6 +134,20 @@
     check('идущая запись: начало раньше конца предыдущей',
       M.checkSegment(daySegs, { id: 2, start: t('09:30'), end: null }, now), 'Пересекается с записью 08:00–09:50.');
 
+    // ---- Этап 4: настройки нормы ----
+    check('по умолчанию 30 ч / 5 дней', M.withDefaults({}), { weeklyHours: 30, workDays: 5 });
+    check('сохранённое перекрывает умолчание', M.withDefaults({ workDays: 4 }), { weeklyHours: 30, workDays: 4 });
+    check('цель дня 30/5 = 6 ч', M.dayGoal({ weeklyHours: 30, workDays: 5 }), 6 * H);
+    check('цель дня 37,5/5 = 7 ч 30 мин', M.dayGoal({ weeklyHours: 37.5, workDays: 5 }), 7 * H + 30 * MIN);
+    check('норма с запятой', M.parseWeeklyHours('37,5'), 37.5);
+    check('норма с точкой и пробелами', M.parseWeeklyHours(' 40.0 '), 40);
+    check('норма: буквы — ошибка', M.parseWeeklyHours('тридцать'), null);
+    check('норма: 0 — ошибка', M.parseWeeklyHours('0'), null);
+    check('норма: больше 80 — ошибка', M.parseWeeklyHours('81'), null);
+    check('норма: пусто — ошибка', M.parseWeeklyHours(''), null);
+    check('formatNumber с запятой', M.formatNumber(37.5), '37,5');
+    check('formatNumber целое', M.formatNumber(30), '30');
+
     // ---- База (только localhost) ----
     // Стереть базу; Promise с ошибкой, если браузер не дал это сделать
     const dropDb = (name) => new Promise((res, rej) => {
@@ -151,6 +165,29 @@
 
     async function dbTests() {
       const DB = await import('../js/db.js');
+
+      // ---- Миграция 1 → 2: база как на телефоне до этапа 4 ----
+      const MIG_DB = 'zeiterfassung-test-migration';
+      await dropDb(MIG_DB);
+      await new Promise((res, rej) => {
+        const req = indexedDB.open(MIG_DB, 1); // СТАРАЯ структура, версия 1
+        req.onupgradeneeded = () => {
+          const s = req.result.createObjectStore('segments', { keyPath: 'id', autoIncrement: true });
+          s.createIndex('byDate', 'date');
+          req.result.createObjectStore('days', { keyPath: 'date' });
+          s.add({ date: '2030-02-01', start: 1000, end: 2000, project: null, edited: null });
+        };
+        req.onsuccess = () => { req.result.close(); res(); };
+        req.onerror = () => rej(req.error);
+      });
+      DB.useDatabase(MIG_DB); // новый код открывает старую базу → миграция до версии 2
+      const migrated = await DB.loadDay('2030-02-01');
+      check('миграция: старая запись на месте', migrated.segments.map((s) => [s.start, s.end]), [[1000, 2000]]);
+      check('миграция: настройки пустые → умолчания', M.withDefaults(await DB.loadSettings()), { weeklyHours: 30, workDays: 5 });
+      await DB.saveSetting('weeklyHours', 37.5);
+      check('настройки сохраняются', await DB.loadSettings(), { weeklyHours: 37.5 });
+      (await DB.openDb()).close();
+      await dropDb(MIG_DB);
       const TEST_DB = 'zeiterfassung-test';
       await dropDb(TEST_DB); // остатки прошлого запуска
       DB.useDatabase(TEST_DB);

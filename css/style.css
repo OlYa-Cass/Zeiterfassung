@@ -366,6 +366,85 @@ button { font: inherit; color: inherit; }
 }
 .btn-text[hidden] { display: none; }
 
+/* ---- Экран «Настройки» ---- */
+[hidden] { display: none !important; } /* скрытый экран не должен проступать из-за display: flex и т.п. */
+
+.topbar-sub { justify-content: flex-start; gap: 4px; padding-left: 4px; }
+.back-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--orange);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.screen-plain { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+
+.settings-card { border-radius: 20px; padding: 18px 16px 16px; margin-bottom: 12px; }
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 0;
+}
+.setting + .setting, .setting-note + .setting { border-top: 1px solid var(--line); }
+.setting-stack { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 0; }
+.setting-name { font-weight: 600; }
+.setting-value { color: var(--gray-text); font-variant-numeric: tabular-nums; }
+.setting-input {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 2px solid var(--gray);
+  border-radius: 14px;
+}
+.setting-input:focus-within { border-color: var(--orange); }
+.setting-input input {
+  width: 3.6em;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--graphite);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.setting-input input:focus { outline: none; }
+.unit { color: var(--gray-text); font-weight: 700; }
+.setting-note { text-align: left; margin: 0 0 8px; }
+
+/* Выбор числа дней: семь кнопок в ряд, выбранная — оранжевая */
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.segmented button {
+  min-height: 44px;
+  border: 2px solid var(--gray);
+  border-radius: 12px;
+  background: var(--white);
+  font-size: 1.0625rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.segmented button[aria-checked="true"] {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: var(--white);
+}
+
+.goal-line { padding-top: 12px; border-top: 1px solid var(--line); color: var(--gray-text); }
+.goal-line strong { color: var(--orange); font-weight: 800; font-variant-numeric: tabular-nums; }
+.saved { min-height: 1.4em; margin-top: 4px; font-size: 0.875rem; font-weight: 700; color: var(--graphite); }
+
 /* Кто попросил систему меньше анимаций — без украшающего движения.
    Полосу удержания «Стоп» оставляем: она показывает, что кнопка срабатывает. */
 @media (prefers-reduced-motion: reduce) {

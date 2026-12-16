@@ -5,7 +5,7 @@
 let dbName = 'zeiterfassung';
 // Версия СТРУКТУРЫ базы (не приложения). Повышается только при изменении хранилищ,
 // и тогда в upgrade() добавляется новый шаг миграции. Старые шаги не трогаем никогда.
-const DB_VERSION = 1;
+const DB_VERSION = 2; // 1 — отрезки и дни (этап 2); 2 — настройки (этап 4)
 
 let dbPromise = null;
 
@@ -25,7 +25,12 @@ function upgrade(db, oldVersion) {
     segments.createIndex('byDate', 'date');
     db.createObjectStore('days', { keyPath: 'date' });
   }
-  // if (oldVersion < 2) { ... } — так будет выглядеть следующая миграция
+  if (oldVersion < 2) {
+    // Миграция 1 → 2: только ДОБАВЛЯЕМ хранилище настроек, старые не трогаем.
+    // Записей в нём нет — пока пусто, действуют значения по умолчанию из model.js.
+    db.createObjectStore('settings', { keyPath: 'key' });
+  }
+  // if (oldVersion < 3) { ... } — следующая миграция будет здесь
 }
 
 export function openDb() {
@@ -128,6 +133,25 @@ async function closeOpenSegment(tx, date, end, edited) {
 // «Пауза»: рабочий отрезок заканчивается сейчас.
 export function pauseSegment(date, now) {
   return transaction(['segments'], 'readwrite', (tx) => closeOpenSegment(tx, date, now, null));
+}
+
+// ---- Настройки (этап 4) ----
+
+// Все сохранённые настройки: { weeklyHours: 30, workDays: 5 }.
+// Чего нет в базе — того нет и здесь; значения по умолчанию добавляет model.js.
+export function loadSettings() {
+  return transaction(['settings'], 'readonly', async (tx) => {
+    const rows = await done(tx.objectStore('settings').getAll());
+    const settings = {};
+    for (const row of rows) settings[row.key] = row.value;
+    return settings;
+  });
+}
+
+export function saveSetting(key, value) {
+  return transaction(['settings'], 'readwrite', async (tx) => {
+    await done(tx.objectStore('settings').put({ key, value }));
+  });
 }
 
 // ---- Правка записей (этап 3) ----
