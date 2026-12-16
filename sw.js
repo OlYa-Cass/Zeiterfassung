@@ -3,7 +3,7 @@
 
 // ПРИ КАЖДОМ РЕЛИЗЕ повышать VERSION. Браузер сравнивает sw.js побайтно:
 // нет изменений в этом файле — телефон не узнает о новой версии.
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 
 // Префикс обязателен: на GitHub Pages все репозитории OlYa-Cass живут на одном
 // адресе olya-cass.github.io и делят одно хранилище кэшей. Трогаем только свои.
@@ -40,8 +40,8 @@ self.addEventListener('install', (event) => {
       cache.addAll(FILES.map((url) => new Request(url, { cache: 'reload' })))
     )
   );
-  // skipWaiting() здесь нет специально: новая версия ждёт, пока приложение закроют.
-  // Кнопку «Обновить» сделаем на этапе 7.
+  // skipWaiting() здесь нет специально: новая версия ждёт. Приложение покажет полоску
+  // «Доступна новая версия», и по кнопке «Обновить» пришлёт сообщение SKIP_WAITING (ниже).
 });
 
 // 2. activate — версия стала главной: удаляем кэши прошлых версий.
@@ -61,7 +61,7 @@ self.addEventListener('activate', (event) => {
 // 3. fetch — каждый запрос страницы проходит здесь. Сначала кэш, потом сеть.
 self.addEventListener('fetch', (event) => {
   const request = event.request;
-  // Чужие адреса (позже — Google Drive) и POST-запросы не трогаем.
+  // Чужие адреса и POST-запросы не трогаем.
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
 
   event.respondWith(
@@ -79,4 +79,10 @@ self.addEventListener('message', (event) => {
   if (event.data === 'GET_VERSION' && event.ports[0]) {
     event.ports[0].postMessage(VERSION);
   }
+});
+
+// «Обновить» на полоске: новая версия перестаёт ждать и сразу становится главной.
+// Страница заметит смену (controllerchange) и перезагрузится уже с новыми файлами.
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING') self.skipWaiting();
 });

@@ -302,6 +302,7 @@ button { font: inherit; color: inherit; }
 .sheet[open] { animation: sheet-in 0.22s ease-out; }
 @keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } }
 .sheet-title { font-size: 1.125rem; font-weight: 800; margin-bottom: 6px; }
+.sheet-title:focus { outline: none; } /* фокус на заголовке нужен только чтобы не прыгала клавиатура */
 .sheet-text { color: var(--gray-text); margin-bottom: 6px; }
 
 /* Поля друг под другом: подпись слева, время справа.
@@ -382,7 +383,7 @@ button { font: inherit; color: inherit; }
 }
 .screen-plain { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 
-.settings-card { border-radius: 20px; padding: 18px 16px 16px; margin-bottom: 12px; }
+.settings-card { position: relative; border-radius: 20px; padding: 18px 16px 16px; margin-bottom: 12px; }
 .setting {
   display: flex;
   align-items: center;
@@ -444,7 +445,17 @@ button { font: inherit; color: inherit; }
 
 .goal-line { padding-top: 12px; border-top: 1px solid var(--line); color: var(--gray-text); }
 .goal-line strong { color: var(--orange); font-weight: 800; font-variant-numeric: tabular-nums; }
-.saved { min-height: 1.4em; margin-top: 4px; font-size: 0.875rem; font-weight: 700; color: var(--graphite); }
+/* «Сохранено» — в правом верхнем углу карточки, на уровне заголовка: места в карточке не занимает */
+.saved {
+  position: absolute;
+  top: 19px;
+  right: 16px;
+  max-width: 60%;
+  text-align: right;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--orange);
+}
 
 .setting-hint { font-size: 0.875rem; color: var(--gray-text); }
 .start-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -467,6 +478,45 @@ button { font: inherit; color: inherit; }
   font-weight: 700;
   cursor: pointer;
 }
+
+/* ---- Полоска обновления ---- */
+/* Графитовая, как всё «служебное»; висит над вкладками и не закрывает их */
+.update-bar {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 6px 16px;
+  border-radius: 18px;
+  background: var(--graphite);
+  color: var(--white);
+  animation: bar-in 0.25s ease-out;
+}
+/* В настройках вкладок нет — полоска опускается к низу экрана */
+#tabbar[hidden] ~ .update-bar { bottom: calc(12px + env(safe-area-inset-bottom)); }
+.update-text { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.update-later, .update-now {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.update-later { background: transparent; color: var(--gray); }
+.update-now { background: var(--orange); color: var(--white); }
+/* Пока полоска видна, низ страницы можно докрутить из-под неё */
+body.has-update .screen { padding-bottom: calc(var(--tabbar-h) + 88px + env(safe-area-inset-bottom)); }
+body.has-update .screen-plain { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+@keyframes bar-in { from { transform: translateY(12px); opacity: 0; } }
+
+/* Дата «с первой записи» — подставлена автоматически, поэтому серая */
+.date-input.date-auto { color: var(--gray-text); font-weight: 600; }
 
 /* ---- Резервная копия (в настройках) ---- */
 .backup-last { margin-top: 10px; font-weight: 700; }
@@ -635,5 +685,5 @@ button { font: inherit; color: inherit; }
    Полосу удержания «Стоп» оставляем: она показывает, что кнопка срабатывает. */
 @media (prefers-reduced-motion: reduce) {
   .ring-arc, .clock { transition: none; }
-  .sheet[open] { animation: none; }
+  .sheet[open], .update-bar { animation: none; }
 }

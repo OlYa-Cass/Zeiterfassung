@@ -248,10 +248,18 @@
     </button>
   </nav>
 
+  <!-- Полоска обновления: появляется, когда новая версия скачана и ждёт -->
+  <div id="update-bar" class="update-bar" role="status" hidden>
+    <span class="update-text">Новая версия</span>
+    <button id="update-later" class="update-later" type="button">Позже</button>
+    <button id="update-now" class="update-now" type="button">Обновить</button>
+  </div>
+
   <!-- Панель правки записи. <dialog> — встроенное в браузер модальное окно. -->
   <dialog id="editor" class="sheet">
     <form id="editor-form" novalidate>
-      <h2 id="editor-title" class="sheet-title">Изменить запись</h2>
+      <!-- autofocus на заголовке: окно открывается без курсора в поле (иначе сразу клавиатура) -->
+      <h2 id="editor-title" class="sheet-title" tabindex="-1" autofocus>Изменить запись</h2>
       <div class="fields">
         <label class="field">Начало <input id="ed-start" type="time"></label>
         <label id="ed-end-field" class="field">Конец <input id="ed-end" type="time"></label>

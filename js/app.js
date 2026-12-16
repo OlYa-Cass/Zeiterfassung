@@ -317,7 +317,6 @@ document.querySelectorAll('.js-settings').forEach((b) => b.addEventListener('cli
 function fillSettings() {
   $('set-hours').value = M.formatNumber(settings.weeklyHours);
   $('set-balance').value = M.formatNumber(settings.startBalance);
-  $('set-start').value = settings.startDate || '';
   ['set-hours-error', 'set-days-error', 'set-balance-error', 'set-saved', 'set-saved-2', 'bk-error', 'bk-saved']
     .forEach((id) => { $(id).textContent = ''; });
   renderDays();
@@ -361,6 +360,11 @@ function renderStartHint() {
     ? 'Дни до этой даты на сальдо не влияют.'
     : `Сейчас: с первой записи${first ? ` — ${M.formatDate(first)}` : ' (записей пока нет)'}.`;
   $('set-start-reset').hidden = !settings.startDate;
+  // Пустое поле даты показало бы системную подсказку на языке телефона (TT.MM.JJJJ).
+  // Поэтому, пока дата не выбрана, показываем в нём первую запись — серым.
+  const input = $('set-start');
+  if (document.activeElement !== input) input.value = settings.startDate || first || '';
+  input.classList.toggle('date-auto', !settings.startDate);
 }
 
 // Сохранить сразу и коротко показать «Сохранено» в нужной карточке
@@ -716,10 +720,72 @@ function askVersion(worker) {
   worker.postMessage('GET_VERSION', [channel.port2]);
 }
 
+// ---- Обновление ----
+// Как приходит новая версия:
+// 1. Браузер при открытии сверяет sw.js с сервером. Файл изменился (новый VERSION) —
+//    новая версия SW скачивает все файлы в свой кэш (install) и ЖДЁТ (waiting):
+//    сейчас приложением управляет старая.
+// 2. Мы замечаем ждущую версию и показываем полоску «Доступна новая версия».
+// 3. «Обновить» → ждущей версии сообщение SKIP_WAITING → она становится главной →
+//    событие controllerchange → перезагружаем страницу, и она открывается с новыми файлами.
+// Данные при этом не теряются: они в IndexedDB, а не на странице.
+
+let waitingWorker = null;
+let updateLater = false; // «Позже» — до следующего открытия приложения
+
+function showUpdate(worker) {
+  waitingWorker = worker;
+  if (updateLater) return;
+  $('update-bar').hidden = false;
+  document.body.classList.add('has-update');
+}
+
+function hideUpdate() {
+  $('update-bar').hidden = true;
+  document.body.classList.remove('has-update');
+}
+
+$('update-later').addEventListener('click', () => {
+  updateLater = true;
+  hideUpdate();
+});
+
+let reloading = false;
+$('update-now').addEventListener('click', () => {
+  if (!waitingWorker) return;
+  reloading = true;
+  $('update-now').disabled = true;
+  waitingWorker.postMessage('SKIP_WAITING');
+});
+
+function watchForUpdates(registration) {
+  // Новая версия уже скачана и ждёт (например, скачалась в прошлый раз)
+  if (registration.waiting && navigator.serviceWorker.controller) showUpdate(registration.waiting);
+  // Новая версия начала скачиваться — ждём, когда закончит
+  registration.addEventListener('updatefound', () => {
+    const worker = registration.installing;
+    worker.addEventListener('statechange', () => {
+      // controller есть — значит, это обновление, а не самая первая установка
+      if (worker.state === 'installed' && navigator.serviceWorker.controller) showUpdate(worker);
+    });
+  });
+  // Приложение на телефоне часто не закрывают, а сворачивают. Поэтому проверяем
+  // обновление и при каждом возвращении в приложение, а не только при запуске.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') registration.update().catch(() => {}); // без сети — не страшно
+  });
+}
+
 if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) location.reload(); // перезагружаемся, только если просили сами
+  });
   // Путь относительный: на GitHub Pages приложение живёт в подпапке /Zeiterfassung/
   navigator.serviceWorker.register('./sw.js')
-    .then(() => navigator.serviceWorker.ready) // ждём, пока SW станет активным
+    .then((registration) => {
+      watchForUpdates(registration);
+      return navigator.serviceWorker.ready; // ждём, пока SW станет активным
+    })
     .then((registration) => askVersion(registration.active))
     .catch((error) => console.error('Service Worker не зарегистрирован:', error));
 }
