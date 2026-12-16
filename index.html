@@ -246,8 +246,23 @@
 
       <section class="card settings-card">
         <h2 class="card-title" data-i18n="about">О приложении</h2>
+        <button id="open-help" class="setting setting-link" type="button">
+          <span class="setting-name" data-i18n="helpTitle">Как пользоваться</span><span class="setting-arrow" aria-hidden="true">›</span>
+        </button>
         <p class="setting"><span class="setting-name" data-i18n="version">Версия</span><span id="version" class="setting-value">—</span></p>
       </section>
+    </main>
+  </div>
+
+  <!-- ===== Экран «Как пользоваться» (открывается из настроек) ===== -->
+  <div id="view-help" hidden>
+    <header class="topbar topbar-sub">
+      <button id="help-back" class="back-btn" type="button" data-i18n="back">‹ Назад</button>
+      <h1 class="topbar-title" data-i18n="helpTitle">Как пользоваться</h1>
+    </header>
+    <main class="screen screen-plain">
+      <!-- Пункты справки собирает JS из словаря (i18n.js, ключ help) -->
+      <section id="help-list" class="card settings-card help-card"></section>
     </main>
   </div>
 

@@ -393,6 +393,22 @@ button { font: inherit; color: inherit; }
   padding: 6px 0;
 }
 .setting + .setting, .setting-note + .setting { border-top: 1px solid var(--line); }
+/* Строка-ссылка в настройках («Как пользоваться ›»): кнопка, которая выглядит как строка */
+.setting-link {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.setting-arrow { font-size: 1.5rem; line-height: 1; color: var(--gray-text); }
+
+/* Справка: пункты друг под другом, между ними тонкая линия */
+.help-item + .help-item { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.help-item h2 { font-size: 1.0625rem; font-weight: 800; margin-bottom: 4px; }
+.help-item p { line-height: 1.5; }
 .setting-stack { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 0; }
 .setting-name { font-weight: 600; }
 .setting-value { color: var(--gray-text); font-variant-numeric: tabular-nums; }

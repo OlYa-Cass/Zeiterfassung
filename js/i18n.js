@@ -174,6 +174,46 @@ const ru = {
   fromAfterTo: 'Дата «с» позже даты «по».',
   toFuture: 'Дата «по» не может быть в будущем.',
 
+  // ---- Справка «Как пользоваться» ----
+  // Пункты: [заголовок, текст]. В немецком — столько же пунктов в том же порядке (проверяет тест).
+  helpTitle: 'Как пользоваться',
+  help: [
+    ['Рабочий день',
+      '«Старт» — начать работу. «Пауза» — перерыв, «Закончить паузу» — снова работа. ' +
+      '«Стоп» — конец дня: держи кнопку 1 секунду, чтобы не нажать случайно. ' +
+      'Пришлось вернуться к работе — снова нажми «Старт».'],
+    ['Забыл нажать',
+      'Забыл «Стоп» — на следующий день приложение спросит, во сколько ты закончил. ' +
+      'Забыл «Старт» — «+ Добавить запись». Время записи исправляется кнопкой ✎; ' +
+      'нажми на пометку «исправлено» — увидишь, что было раньше. ' +
+      'Перерыв — это промежуток между записями: чтобы его изменить, поправь соседние записи.'],
+    ['Кольца и цель дня',
+      'Внешнее кольцо — рабочее время до цели дня, внутреннее — перерыв ' +
+      '(30 минут, после 9 часов работы — 45). Цель дня = недельная норма, делённая на число ' +
+      'рабочих дней (⚙ → «Норма»). В выходной цели нет: всё отработанное идёт в плюс.'],
+    ['Статистика',
+      'Неделя столбиками. Другая неделя — стрелки или нажатие на заголовок. ' +
+      'Нажми на день — увидишь его записи и сможешь их исправить. ' +
+      'Болезнь, отпуск, праздник — отметь «Уважительная причина»: день не уйдёт в минус. ' +
+      'Между «Сегодня» и «Статистикой» можно листать пальцем влево-вправо.'],
+    ['Сальдо',
+      '△ — переработка, ▽ — недоработка. Сегодняшний день считается после «Стоп». ' +
+      'Когда неделя прошла, нажми «Закрыть неделю»: её сальдо перейдёт в общее. ' +
+      'Закрытую неделю нельзя править, пока не нажмёшь «Открыть снова». ' +
+      'Часы, накопленные раньше, — в ⚙ → «Учёт» → «Стартовый баланс».'],
+    ['Резервная копия',
+      'Данные хранятся только на этом телефоне. Раз в неделю сохраняй копию ' +
+      '(⚙ → «Резервная копия»): отправь файл себе в Google Drive или на почту. ' +
+      'Если копии нет 7 дней, приложение напомнит. ' +
+      '«Восстановить из файла» заменит данные на телефоне данными из копии.'],
+    ['Для работодателя',
+      '⚙ → «Выгрузка для работодателя»: выбери период и нажми «Поделиться» или «Скачать». ' +
+      'Получится таблица для Excel, один день — одна строка.'],
+    ['Обновления',
+      'Приложение работает и без интернета. Когда выходит новая версия, внизу появляется ' +
+      'полоска — нажми «Обновить». Записи при этом сохраняются.'],
+  ],
+
   // ---- Обновление ----
   newVersion: 'Новая версия',
   later: 'Позже',
@@ -334,6 +374,44 @@ const de = {
   needBothDates: 'Gib beide Daten an.',
   fromAfterTo: '»von« liegt nach »bis«.',
   toFuture: '»bis« darf nicht in der Zukunft liegen.',
+
+  helpTitle: 'Anleitung',
+  help: [
+    ['Arbeitstag',
+      '»Start« – Arbeit beginnen. »Pause« – Pause, »Pause beenden« – weiterarbeiten. ' +
+      '»Stopp« – Feierabend: Halte die Taste 1 Sekunde gedrückt, damit du sie nicht aus Versehen drückst. ' +
+      'Musst du noch einmal ran, tippe wieder auf »Start«.'],
+    ['Vergessen?',
+      '»Stopp« vergessen – am nächsten Tag fragt die App, wann du Feierabend hattest. ' +
+      '»Start« vergessen – »+ Eintrag hinzufügen«. Zeiten änderst du mit ✎; ' +
+      'tippe auf »geändert«, um zu sehen, was vorher eingetragen war. ' +
+      'Eine Pause ist die Lücke zwischen zwei Einträgen: Um sie zu ändern, passe die Einträge daneben an.'],
+    ['Ringe und Tagesziel',
+      'Der äußere Ring zeigt die Arbeitszeit bis zum Tagesziel, der innere die Pause ' +
+      '(30 Minuten, nach 9 Stunden Arbeit 45). Tagesziel = Wochenstunden geteilt durch die Zahl ' +
+      'der Arbeitstage (⚙ → »Soll«). An freien Tagen gibt es kein Ziel: Alles zählt als Plus.'],
+    ['Statistik',
+      'Die Woche als Balken. Andere Woche – Pfeile oder auf den Titel tippen. ' +
+      'Tippe auf einen Tag, um seine Einträge zu sehen und zu ändern. ' +
+      'Krankheit, Urlaub, Feiertag – setze »Entschuldigt«: Der Tag geht nicht ins Minus. ' +
+      'Zwischen »Heute« und »Statistik« kannst du mit dem Finger nach links und rechts wischen.'],
+    ['Saldo',
+      '△ – Überstunden, ▽ – Minusstunden. Der heutige Tag zählt erst nach »Stopp«. ' +
+      'Ist eine Woche vorbei, tippe auf »Woche abschließen«: Ihr Saldo geht ins Gesamtsaldo. ' +
+      'Eine abgeschlossene Woche lässt sich erst nach »Wieder öffnen« ändern. ' +
+      'Stunden von früher trägst du unter ⚙ → »Zeitkonto« → »Startsaldo« ein.'],
+    ['Sicherung',
+      'Die Daten liegen nur auf diesem Handy. Sichere sie einmal pro Woche ' +
+      '(⚙ → »Sicherung«): Schick dir die Datei in Google Drive oder per E-Mail. ' +
+      'Gibt es 7 Tage lang keine Sicherung, erinnert dich die App. ' +
+      '»Aus Datei wiederherstellen« ersetzt die Daten auf dem Handy durch die Sicherung.'],
+    ['Für den Arbeitgeber',
+      '⚙ → »Export für den Arbeitgeber«: Wähle den Zeitraum und tippe auf »Teilen« oder »Herunterladen«. ' +
+      'Du bekommst eine Tabelle für Excel, ein Tag pro Zeile.'],
+    ['Updates',
+      'Die App funktioniert auch ohne Internet. Gibt es eine neue Version, erscheint unten ' +
+      'ein Streifen – tippe auf »Neu laden«. Deine Einträge bleiben erhalten.'],
+  ],
 
   newVersion: 'Neue Version',
   later: 'Später',

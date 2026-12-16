@@ -309,6 +309,9 @@
         return [...body.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]).filter((k) => k !== 'daysNom').sort();
       };
       check('i18n: у немецкого те же ключи, что у русского', keysOf('de'), keysOf('ru'));
+      const helpShape = (code) => { I18N.setLang(code); return I18N.t('help').map((p) => p.length === 2 && p[0].length > 0 && p[1].length > 40); };
+      check('справка: по-немецки столько же пунктов, у каждого заголовок и текст', helpShape('de'), helpShape('ru'));
+      check('справка: 8 пунктов', helpShape('ru').length, 8);
 
       I18N.setLang('de');
       check('de: длительность', [M.formatDuration(110 * MIN), M.formatDuration(5 * MIN), M.formatHoursMinutes(6 * H)], ['1 h 50 min', '5 min', '6 h 00 min']);

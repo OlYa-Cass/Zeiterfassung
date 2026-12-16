@@ -294,7 +294,7 @@ $('tab-stats').addEventListener('click', () => showView('stats'));
 // Не срабатывает в настройках, в открытых окнах, на «Стоп» и в полях ввода.
 let touch = null;
 document.addEventListener('touchstart', (event) => {
-  const blocked = event.touches.length !== 1 || !$('view-settings').hidden ||
+  const blocked = event.touches.length !== 1 || inSubScreen() ||
     document.querySelector('dialog[open]') || event.target.closest('.btn-hold, input');
   touch = blocked ? null : { x: event.touches[0].clientX, y: event.touches[0].clientY };
 }, { passive: true });
@@ -334,9 +334,37 @@ function showSettings(open) {
 // «‹ Назад» на экране делает то же, что кнопка «Назад» телефона
 $('settings-back').addEventListener('click', () => history.back());
 window.addEventListener('popstate', () => {
-  if (!$('view-settings').hidden) showSettings(false);
+  if (!$('view-help').hidden) showHelp(false); // из справки «Назад» ведёт в настройки
+  else if (!$('view-settings').hidden) showSettings(false);
 });
 document.querySelectorAll('.js-settings').forEach((b) => b.addEventListener('click', openSettings));
+
+// Открыт ли экран поверх основных: настройки или справка. Тогда свайп и ежесекундное
+// обновление не нужны, а поля настроек нельзя перезаписывать, пока в них печатают.
+const inSubScreen = () => !$('view-settings').hidden || !$('view-help').hidden;
+
+// ---- Справка «Как пользоваться» ----
+// Ещё один уровень вглубь: тоже запись в истории, «Назад» возвращает в настройки.
+function renderHelp() {
+  $('help-list').replaceChildren(...t('help').map(([title, text]) => {
+    const item = el('article', 'help-item');
+    item.append(el('h2', null, title), el('p', null, text));
+    return item;
+  }));
+}
+
+function showHelp(open) {
+  if (open) renderHelp(); // язык мог смениться — собираем заново
+  $('view-help').hidden = !open;
+  $('view-settings').hidden = open;
+  window.scrollTo(0, 0);
+}
+
+$('open-help').addEventListener('click', () => {
+  showHelp(true);
+  history.pushState({ screen: 'help' }, '');
+});
+$('help-back').addEventListener('click', () => history.back());
 
 function fillSettings() {
   $('set-hours').value = M.formatNumber(settings.weeklyHours);
@@ -755,7 +783,7 @@ function refresh() {
       data = all;
       settings = M.withDefaults(all.settings);
       if (useLang(settings.lang || 'ru')) stats.relabel(); // язык мог прийти из восстановленной копии
-      if (!$('view-settings').hidden) return; // в настройках поля не трогаем: там печатают
+      if (inSubScreen()) return; // в настройках поля не трогаем: там печатают
       if (view === 'stats') stats.render(); else renderToday();
     })().catch((error) => {
       console.error(error);
@@ -767,7 +795,7 @@ function refresh() {
 
 // Каждую секунду: обновить цифры. Если наступили новые сутки — полное обновление.
 setInterval(() => {
-  if (refreshing || !$('view-settings').hidden) return;
+  if (refreshing || inSubScreen()) return;
   if (M.dateKey(Date.now()) !== today) refresh();
   else if (view === 'stats') stats.tick();
   else renderNumbers();
