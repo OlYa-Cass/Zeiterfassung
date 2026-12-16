@@ -2,6 +2,7 @@
 // посчитать напоминание. Работа с базой — в db.js, кнопки и файлы — в app.js.
 import * as M from './model.js';
 import * as W from './week.js';
+import { t } from './i18n.js';
 
 const APP = 'zeiterfassung';
 const FORMAT = 1;     // версия формата файла: если когда-нибудь поменяем структуру, повысим
@@ -50,13 +51,13 @@ export function parseBackup(text) {
   try {
     data = JSON.parse(text.replace(/^﻿/, ''));
   } catch {
-    return { error: 'Это не файл копии: его не получается прочитать.' };
+    return { error: t('bkNotJson') };
   }
-  if (!data || data.app !== APP) return { error: 'Это не копия Zeiterfassung.' };
-  if (data.format !== FORMAT) return { error: 'Копия сделана другой версией приложения. Обнови приложение.' };
+  if (!data || data.app !== APP) return { error: t('bkForeign') };
+  if (data.format !== FORMAT) return { error: t('bkFormat') };
   for (const name of ['segments', 'days', 'weeks', 'settings']) {
     if (!Array.isArray(data[name]) || data[name].some((r) => badRecord(name, r))) {
-      return { error: 'Файл копии повреждён. Попробуй другую копию.' };
+      return { error: t('bkBroken') };
     }
   }
   return { backup: data };
@@ -67,8 +68,8 @@ export function describeBackup(backup) {
   const dates = [...new Set(backup.segments.map((s) => s.date))].sort();
   return {
     created: `${M.formatDate(M.dateKey(backup.createdAt))} ${M.formatTime(backup.createdAt)}`,
-    days: dates.length === 0 ? 'записей нет'
-      : `${daysText(dates.length)} с записями, ${M.formatDate(dates[0])} – ${M.formatDate(dates.at(-1))}`,
+    days: dates.length === 0 ? t('bkNoDays')
+      : t('bkDays', { n: dates.length, from: M.formatDate(dates[0]), to: M.formatDate(dates.at(-1)) }),
   };
 }
 
@@ -84,9 +85,7 @@ export function backupDue(lastBackup, segmentsByDate, today) {
   return days >= REMIND_DAYS ? days : null;
 }
 
-// «9 дней» — для текста напоминания
+// «9 дней» / «9 Tagen» — склонение в словаре (i18n.js)
 export function daysText(n) {
-  if (n % 10 === 1 && n % 100 !== 11) return `${n} день`;
-  if ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)) return `${n} дня`;
-  return `${n} дней`;
+  return t('days', n);
 }

@@ -21,6 +21,7 @@
     import * as W from '../js/week.js';
     import * as CSV from '../js/csv.js';
     import * as BK from '../js/backup.js';
+    import * as I18N from '../js/i18n.js';
 
     const results = document.getElementById('results');
     let failed = 0;
@@ -297,6 +298,37 @@
       check('напоминание: копия ровно 7 дней назад', BK.backupDue(M.timeOnDate('2026-12-09', '08:00'), recs, D), 7);
       check('склонение дней', [1, 2, 5, 11, 21, 22, 25, 112].map(BK.daysText),
         ['1 день', '2 дня', '5 дней', '11 дней', '21 день', '22 дня', '25 дней', '112 дней']);
+    }
+
+    // ---- Этап 8: немецкий язык ----
+    {
+      const src = await (await fetch('../js/i18n.js')).text();
+      // Ключи словаря: строки вида «  ключ: » внутри const ru = {…} и const de = {…}
+      const keysOf = (name) => {
+        const body = src.split(`const ${name} = {`)[1].split('\n};')[0];
+        return [...body.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]).filter((k) => k !== 'daysNom').sort();
+      };
+      check('i18n: у немецкого те же ключи, что у русского', keysOf('de'), keysOf('ru'));
+
+      I18N.setLang('de');
+      check('de: длительность', [M.formatDuration(110 * MIN), M.formatDuration(5 * MIN), M.formatHoursMinutes(6 * H)], ['1 h 50 min', '5 min', '6 h 00 min']);
+      check('de: заголовок дня', M.formatDayTitle('2026-12-16'), 'Mittwoch, 16.12.2026');
+      check('de: неделя', W.weekTitle('2026-12-14'), 'Dezember, KW 51');
+      check('de: неделя на стыке месяцев — оба с большой буквы', W.weekTitle('2026-12-28'), 'Dezember – Januar, KW 53');
+      check('de: длинная дата', W.longDate('2026-12-16'), '16. Dezember 2026');
+      check('de: сальдо', [W.formatSaldo(1.5 * H), W.formatSaldo(0)], ['△ 1,5 h', '0 h']);
+      check('de: дни недели', W.weekdayShort(), ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']);
+      check('de: проверка записи', M.checkSegment([], { id: null, start: t('10:00'), end: t('09:00') }, t('12:00')), 'Das Ende muss nach dem Beginn liegen.');
+      check('de: перерыв', M.pauseWarning(7 * H, 10 * MIN), 'Nach 6 h Arbeit sind 30 min Pause vorgeschrieben. Bisher: 10 min.');
+      check('de: дни для напоминания (дательный)', [1, 9].map(BK.daysText), ['1 Tag', '9 Tagen']);
+      check('de: описание копии (именительный)', BK.describeBackup({ createdAt: t('10:30'),
+        segments: [{ date: '2026-12-01' }, { date: '2026-12-02' }] }).days, '2 Tage mit Einträgen, 01.12.2026 – 02.12.2026');
+      check('de: ошибка файла копии', BK.parseBackup('x').error, 'Das ist keine Sicherungsdatei: Sie lässt sich nicht lesen.');
+      check('de: CSV не зависит от языка', CSV.fileName('2026-11-01', '2026-11-30'), 'Arbeitszeit_2026-11-01_bis_2026-11-30.csv');
+      I18N.setLang('xx');
+      check('неизвестный язык → русский', [I18N.getLang(), M.formatDuration(5 * MIN)], ['ru', '5 мин']);
+      I18N.setLang('ru');
+      check('обратно русский', W.weekTitle('2026-12-28'), 'Декабрь – январь, неделя 53');
     }
 
     // ---- База (только localhost) ----

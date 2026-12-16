@@ -1,5 +1,6 @@
 // Общие помощники интерфейса: нужны и экрану «Сегодня», и «Статистике».
 import * as M from './model.js';
+import { t } from './i18n.js';
 
 export const $ = (id) => document.getElementById(id);
 
@@ -24,14 +25,14 @@ export function icon(name) {
   return svg;
 }
 
-export const timeRange = (start, end) => `${M.formatTime(start)}–${end === null ? 'сейчас' : M.formatTime(end)}`;
+export const timeRange = (start, end) => `${M.formatTime(start)}–${end === null ? t('now') : M.formatTime(end)}`;
 
 // «Исправлено 16.12.2026 в 01:10. Было: 08:00–09:45»
 function editedText(edited) {
-  const when = `Исправлено ${M.formatDate(M.dateKey(edited.at))} в ${M.formatTime(edited.at)}.`;
-  if (!edited.original) return `${when} Добавлено вручную.`;
+  const when = t('editedAt', { date: M.formatDate(M.dateKey(edited.at)), time: M.formatTime(edited.at) });
+  if (!edited.original) return `${when} ${t('addedManually')}`;
   const { start, end } = edited.original;
-  return `${when} Было: ${M.formatTime(start)}–${end === null ? 'не закрыто' : M.formatTime(end)}.`;
+  return `${when} ${t('wasBefore', `${M.formatTime(start)}–${end === null ? t('notClosed') : M.formatTime(end)}`)}`;
 }
 
 // id записей, у которых раскрыто «исправлено» (общее для всех списков)
@@ -70,14 +71,14 @@ export class EntryList {
     const li = el('li', `entry entry-${entry.type}`);
     li.append(
       el('span', 'entry-num', String(index + 1)),
-      el('span', 'entry-what', entry.type === 'work' ? 'Рабочее время' : 'Перерыв'),
+      el('span', 'entry-what', entry.type === 'work' ? t('workTime') : t('pause')),
       el('span', 'entry-dur', M.formatDuration(entry.duration)),
     );
 
     if (entry.type === 'work' && !this.readOnly) {
       const edit = el('button', 'icon-btn entry-edit');
       edit.type = 'button';
-      edit.setAttribute('aria-label', `Изменить запись ${timeRange(entry.start, entry.end)}`);
+      edit.setAttribute('aria-label', t('editAria', timeRange(entry.start, entry.end)));
       edit.append(icon('pencil'));
       edit.addEventListener('click', () => this.onEdit(entry.segment));
       li.append(edit);
@@ -88,7 +89,7 @@ export class EntryList {
 
     const seg = entry.segment;
     if (seg && seg.edited) {
-      const badge = el('button', 'edited', 'исправлено');
+      const badge = el('button', 'edited', t('editedBadge'));
       badge.type = 'button';
       badge.setAttribute('aria-expanded', String(expanded.has(seg.id)));
       badge.addEventListener('click', () => {

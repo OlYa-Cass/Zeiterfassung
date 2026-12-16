@@ -7,6 +7,22 @@ import { $, el, icon, EntryList, expanded } from './ui.js';
 import { createStats } from './stats.js';
 import * as CSV from './csv.js';
 import * as BK from './backup.js';
+import { t, setLang, getLang, applyStatic, LANGS } from './i18n.js';
+
+// ---- Язык ----
+// Язык хранится в настройках (база), а копия — в localStorage: база открывается
+// не мгновенно, и без копии при запуске на долю секунды мелькал бы русский текст.
+const LANG_KEY = 'zeiterfassung-lang';
+
+// Включить язык: словарь, надписи в HTML, копия в localStorage. true — если язык сменился.
+function useLang(code) {
+  const before = getLang();
+  setLang(code);
+  localStorage.setItem(LANG_KEY, getLang());
+  applyStatic();
+  return getLang() !== before;
+}
+useLang(localStorage.getItem(LANG_KEY) || 'ru');
 
 const HOLD_MS = 1000; // «Стоп» нужно удерживать 1 секунду
 
@@ -52,9 +68,9 @@ function renderNumbers() {
   clock.classList.toggle('clock-long', work > M.LONG_SHIFT);
 
   // В выходной цели нет: всё отработанное идёт в плюс
-  if (!W.isWorkday(today, settings)) $('goal').textContent = 'выходной · всё в плюс';
-  else if (work < goal) $('goal').textContent = `цель ${M.formatHoursMinutes(goal)}`;
-  else $('goal').textContent = `+${M.formatHoursMinutes(work - goal)} сверх цели`;
+  if (!W.isWorkday(today, settings)) $('goal').textContent = t('weekendGoal');
+  else if (work < goal) $('goal').textContent = t('goal', M.formatHoursMinutes(goal));
+  else $('goal').textContent = t('overGoal', M.formatHoursMinutes(work - goal));
 
   // Набранное кольцо остаётся полным, время идёт дальше.
   // В выходной кольцо — ориентир относительно обычной цели дня.
@@ -77,12 +93,12 @@ function renderButtons() {
   const box = $('buttons');
   const state = M.dayState(todaySegments(), todayDay());
   if (state === M.IDLE || state === M.FINISHED) {
-    box.replaceChildren(button('play', 'Старт', 'btn btn-orange btn-wide', () => DB.startSegment(today, Date.now())));
+    box.replaceChildren(button('play', t('btnStart'), 'btn btn-orange btn-wide', () => DB.startSegment(today, Date.now())));
   } else {
-    const stop = holdButton('stop', 'Стоп', 'btn btn-orange btn-hold', () => DB.closeDay(today, Date.now()));
+    const stop = holdButton('stop', t('btnStop'), 'btn btn-orange btn-hold', () => DB.closeDay(today, Date.now()));
     const second = state === M.WORKING
-      ? button('cup', 'Пауза', 'btn btn-outline', () => DB.pauseSegment(today, Date.now()))
-      : button('cup', 'Закончить паузу', 'btn btn-graphite', () => DB.startSegment(today, Date.now()));
+      ? button('cup', t('btnPause'), 'btn btn-outline', () => DB.pauseSegment(today, Date.now()))
+      : button('cup', t('btnEndPause'), 'btn btn-graphite', () => DB.startSegment(today, Date.now()));
     box.replaceChildren(stop, second);
   }
 }
@@ -111,7 +127,7 @@ async function act(action) {
     await action();
   } catch (error) {
     console.error(error);
-    showError('Не удалось сохранить. Попробуй ещё раз.');
+    showError(t('saveFailed'));
   }
   // busy снимаем только после перерисовки: пока на экране старые кнопки,
   // второе быстрое нажатие «Старт» не должно создать второй отрезок.
@@ -143,7 +159,7 @@ function holdButton(iconName, text, className, action) {
     clearTimeout(timer);
     timer = null;
     b.classList.remove('holding');
-    $('hint').textContent = 'Удерживай «Стоп» 1 секунду';
+    $('hint').textContent = t('holdHint');
   };
 
   // pointer* — общие события для пальца и мыши
@@ -180,7 +196,7 @@ function openEditor(segment, date) {
   editing = segment;
   editorDate = date;
   const running = segment !== null && segment.end === null;
-  $('editor-title').textContent = segment ? 'Изменить запись' : 'Новая запись';
+  $('editor-title').textContent = segment ? t('editEntry') : t('newEntry');
   $('ed-start').value = segment ? M.formatTime(segment.start) : '';
   $('ed-end').value = segment && !running ? M.formatTime(segment.end) : '';
   // У идущего отрезка можно поправить только начало: конец — это «сейчас»
@@ -190,7 +206,7 @@ function openEditor(segment, date) {
   const del = $('ed-delete');
   del.hidden = segment === null;
   del.classList.remove('armed');
-  del.textContent = 'Удалить запись';
+  del.textContent = t('deleteEntry');
   $('editor').showModal();
 }
 
@@ -200,7 +216,7 @@ async function saveEditor(event) {
   const start = readTime($('ed-start'), editing && editing.start);
   const end = running ? null : readTime($('ed-end'), editing && editing.end);
   if (start === undefined || end === undefined) {
-    $('ed-error').textContent = running ? 'Укажи время начала.' : 'Укажи начало и конец.';
+    $('ed-error').textContent = running ? t('needStart') : t('needStartEnd');
     return;
   }
   const now = Date.now();
@@ -217,7 +233,7 @@ async function saveEditor(event) {
     await refresh();
   } catch (error) {
     console.error(error);
-    $('ed-error').textContent = 'Не удалось сохранить. Попробуй ещё раз.';
+    $('ed-error').textContent = t('saveFailed');
   }
 }
 
@@ -226,7 +242,7 @@ async function deleteFromEditor() {
   const del = $('ed-delete');
   if (!del.classList.contains('armed')) {
     del.classList.add('armed');
-    del.textContent = 'Точно удалить? Нажми ещё раз';
+    del.textContent = t('confirmDelete');
     return;
   }
   try {
@@ -236,7 +252,7 @@ async function deleteFromEditor() {
     await refresh();
   } catch (error) {
     console.error(error);
-    $('ed-error').textContent = 'Не удалось удалить. Попробуй ещё раз.';
+    $('ed-error').textContent = t('deleteFailed');
   }
 }
 
@@ -317,8 +333,9 @@ document.querySelectorAll('.js-settings').forEach((b) => b.addEventListener('cli
 function fillSettings() {
   $('set-hours').value = M.formatNumber(settings.weeklyHours);
   $('set-balance').value = M.formatNumber(settings.startBalance);
-  ['set-hours-error', 'set-days-error', 'set-balance-error', 'set-saved', 'set-saved-2', 'bk-error', 'bk-saved']
+  ['set-hours-error', 'set-days-error', 'set-balance-error', 'set-saved', 'set-saved-2', 'set-saved-lang', 'bk-error', 'bk-saved']
     .forEach((id) => { $(id).textContent = ''; });
+  renderLang();
   renderDays();
   renderGoalLine(settings);
   renderStartHint();
@@ -326,11 +343,30 @@ function fillSettings() {
   renderBackup();
 }
 
+// Язык: две кнопки, выбранная — оранжевая. Названия языков всегда на своём языке.
+function renderLang() {
+  $('set-lang').replaceChildren(...LANGS.map(([code, name]) => {
+    const b = el('button', null, name);
+    b.type = 'button';
+    b.lang = code;
+    b.setAttribute('aria-pressed', String(getLang() === code));
+    b.addEventListener('click', async () => {
+      if (getLang() === code) return;
+      await saveSettings({ lang: code }, 'set-saved-lang');
+      useLang(code);
+      stats.relabel();
+      fillSettings(); // переписать всё, что в настройках собрано кодом
+      $('set-saved-lang').textContent = t('saved');
+    });
+    return b;
+  }));
+}
+
 // Кнопки Пн–Вс: каждую можно включить или выключить
 const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0];
 function renderDays() {
   $('set-days').replaceChildren(...MONDAY_FIRST.map((wd, i) => {
-    const b = el('button', null, W.WEEKDAY_SHORT[i]);
+    const b = el('button', null, W.weekdayShort()[i]);
     b.type = 'button';
     b.setAttribute('aria-pressed', String(settings.workWeekdays.includes(wd)));
     b.addEventListener('click', () => toggleDay(wd));
@@ -342,7 +378,7 @@ function toggleDay(wd) {
   const on = settings.workWeekdays.includes(wd);
   const next = MONDAY_FIRST.filter((d) => (d === wd ? !on : settings.workWeekdays.includes(d)));
   if (next.length === 0) {
-    $('set-days-error').textContent = 'Нужен хотя бы один рабочий день.';
+    $('set-days-error').textContent = t('needWorkday');
     return;
   }
   $('set-days-error').textContent = '';
@@ -351,14 +387,14 @@ function toggleDay(wd) {
 
 function renderGoalLine(values) {
   const n = values.workWeekdays.length;
-  $('set-goal').textContent = `${M.formatHoursMinutes(M.dayGoal(values))} (${n} ${n === 1 ? 'день' : n < 5 ? 'дня' : 'дней'})`;
+  $('set-goal').textContent = t('goalLine', { time: M.formatHoursMinutes(M.dayGoal(values)), n });
 }
 
 function renderStartHint() {
   const first = W.startDateOf({ ...settings, startDate: null }, data.segmentsByDate);
   $('set-start-hint').textContent = settings.startDate
-    ? 'Дни до этой даты на сальдо не влияют.'
-    : `Сейчас: с первой записи${first ? ` — ${M.formatDate(first)}` : ' (записей пока нет)'}.`;
+    ? t('startHintSet')
+    : t('startHintAuto', first ? M.formatDate(first) : null);
   $('set-start-reset').hidden = !settings.startDate;
   // Пустое поле даты показало бы системную подсказку на языке телефона (TT.MM.JJJJ).
   // Поэтому, пока дата не выбрана, показываем в нём первую запись — серым.
@@ -376,22 +412,22 @@ async function saveSettings(changes, flashId) {
     renderDays();
     renderGoalLine(settings);
     renderStartHint();
-    $(flashId).textContent = 'Сохранено';
+    $(flashId).textContent = t('saved');
     clearTimeout(savedTimer);
     savedTimer = setTimeout(() => { $(flashId).textContent = ''; }, 1500);
   } catch (error) {
     console.error(error);
-    $(flashId).textContent = 'Не удалось сохранить. Попробуй ещё раз.';
+    $(flashId).textContent = t('saveFailed');
   }
 }
 
 // Числовое поле: проверка и сохранение, когда уходишь из поля (событие change)
-function numberSetting(inputId, errorId, parse, key, errorText, flashId) {
+function numberSetting(inputId, errorId, parse, key, errorKey, flashId) {
   const input = $(inputId);
   input.addEventListener('change', () => {
     const value = parse(input.value);
     if (value === null) {
-      $(errorId).textContent = errorText;
+      $(errorId).textContent = t(errorKey);
       renderGoalLine(settings);
       return;
     }
@@ -405,9 +441,9 @@ function numberSetting(inputId, errorId, parse, key, errorText, flashId) {
 }
 
 numberSetting('set-hours', 'set-hours-error', M.parseWeeklyHours, 'weeklyHours',
-  'Введи число часов от 1 до 80, например 30 или 37,5.', 'set-saved');
+  'hoursError', 'set-saved');
 numberSetting('set-balance', 'set-balance-error', M.parseBalance, 'startBalance',
-  'Введи часы, например 12,5 или -3.', 'set-saved-2');
+  'balanceError', 'set-saved-2');
 
 // Пока печатаешь норму — цель дня пересчитывается для подсказки, но ещё не сохраняется
 $('set-hours').addEventListener('input', () => {
@@ -444,9 +480,9 @@ async function makeFile() {
   const from = $('ex-from').value;
   const to = $('ex-to').value;
   let problem = '';
-  if (!from || !to) problem = 'Укажи обе даты.';
-  else if (from > to) problem = 'Дата «с» позже даты «по».';
-  else if (to > today) problem = 'Дата «по» не может быть в будущем.';
+  if (!from || !to) problem = t('needBothDates');
+  else if (from > to) problem = t('fromAfterTo');
+  else if (to > today) problem = t('toFuture');
   $('ex-error').textContent = problem;
   if (problem) return null;
 
@@ -500,7 +536,7 @@ function fileButtons(prefix, make, canShare = () => canShareType('probe.csv', 't
       if (file && await shareFile(file)) await done();
     } catch (e) {
       console.error(e);
-      error.textContent = 'Не удалось поделиться. Попробуй «Скачать».';
+      error.textContent = t('shareFailed');
     }
   });
   $(`${prefix}-download`).addEventListener('click', async () => {
@@ -511,7 +547,7 @@ function fileButtons(prefix, make, canShare = () => canShareType('probe.csv', 't
       await done();
     } catch (e) {
       console.error(e);
-      error.textContent = 'Не удалось создать файл. Попробуй ещё раз.';
+      error.textContent = t('fileFailed');
     }
   });
 }
@@ -545,17 +581,17 @@ const backupDueDays = () => BK.backupDue(settings.lastBackup, data.segmentsByDat
 
 function renderBackup() {
   $('bk-last').textContent = settings.lastBackup
-    ? `Последняя копия: ${M.formatDate(M.dateKey(settings.lastBackup))} ${M.formatTime(settings.lastBackup)}`
-    : 'Копий ещё не было.';
+    ? t('lastBackup', `${M.formatDate(M.dateKey(settings.lastBackup))} ${M.formatTime(settings.lastBackup)}`)
+    : t('noBackup');
   const due = backupDueDays();
-  $('bk-due').textContent = due ? `Копия не делалась ${BK.daysText(due)}.` : '';
+  $('bk-due').textContent = due ? t('backupDue', due) : '';
 }
 
 function renderBackupHint() {
   const due = backupDueDays();
   const hint = $('backup-hint');
   hint.hidden = !due;
-  hint.textContent = due ? `Копия не делалась ${BK.daysText(due)} — сохранить` : '';
+  hint.textContent = due ? t('backupHint', due) : '';
 }
 
 // Напоминание на «Сегодня» → настройки, сразу к карточке копии
@@ -597,10 +633,10 @@ $('rs-confirm').addEventListener('click', async () => {
     await refresh();            // перечитать базу: новые записи и настройки
     fillSettings();             // и показать их в настройках
     clearTimeout(savedTimer);   // иначе таймер от прежнего «Сохранено» сотрёт и эту надпись
-    $('bk-saved').textContent = 'Данные восстановлены';
+    $('bk-saved').textContent = t('restored');
   } catch (error) {
     console.error(error);
-    $('rs-error').textContent = 'Не удалось восстановить. Данные на телефоне не изменились.';
+    $('rs-error').textContent = t('restoreFailed');
   }
 });
 
@@ -621,11 +657,11 @@ function askClosingTime(date, daySegments) {
   const working = last.end === null;
 
   $('unclosed-question').textContent = date === yesterdayKey()
-    ? 'Вчера смена не закрыта. Во сколько ты закончил?'
-    : `Смена ${M.formatDate(date)} не закрыта. Во сколько ты закончил?`;
+    ? t('unclosedYesterday')
+    : t('unclosedDate', M.formatDate(date));
   $('unclosed-info').textContent = working
-    ? `Работа началась в ${M.formatTime(last.start)} и не остановлена.`
-    : `Пауза с ${M.formatTime(last.end)}, «Стоп» не нажат.`;
+    ? t('unclosedWorking', M.formatTime(last.start))
+    : t('unclosedPaused', M.formatTime(last.end));
   input.value = working ? '' : M.formatTime(last.end);
   $('unclosed-error').textContent = '';
 
@@ -633,7 +669,7 @@ function askClosingTime(date, daySegments) {
     form.onsubmit = async (event) => {
       event.preventDefault();
       if (!input.value) {
-        $('unclosed-error').textContent = 'Укажи время окончания.';
+        $('unclosed-error').textContent = t('needEndTime');
         return;
       }
       const ts = M.timeOnDate(date, input.value);
@@ -649,7 +685,7 @@ function askClosingTime(date, daySegments) {
         resolve();
       } catch (error) {
         console.error(error);
-        $('unclosed-error').textContent = 'Не удалось сохранить. Попробуй ещё раз.';
+        $('unclosed-error').textContent = t('saveFailed');
       }
     };
     // Esc и «Назад» на Android не закрывают окно: на вопрос нужно ответить
@@ -681,11 +717,12 @@ function refresh() {
       const all = await DB.loadEverything();
       data = all;
       settings = M.withDefaults(all.settings);
+      if (useLang(settings.lang || 'ru')) stats.relabel(); // язык мог прийти из восстановленной копии
       if (!$('view-settings').hidden) return; // в настройках поля не трогаем: там печатают
       if (view === 'stats') stats.render(); else renderToday();
     })().catch((error) => {
       console.error(error);
-      showError('Не удалось прочитать данные.');
+      showError(t('loadFailed'));
     }).finally(() => { refreshing = null; });
   }
   return refreshing;

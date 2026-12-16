@@ -33,7 +33,7 @@
   <div id="view-today">
   <header class="topbar">
     <h1 id="title" class="topbar-title">Сегодня</h1>
-    <button class="icon-btn js-settings" type="button" aria-label="Настройки">
+    <button class="icon-btn js-settings" type="button" aria-label="Настройки" data-i18n-aria="settings">
       <svg class="icon"><use href="#i-gear"/></svg>
     </button>
   </header>
@@ -49,20 +49,20 @@
           <circle id="ring-pause" class="ring-arc ring-pause" cx="120" cy="120" r="84" stroke-width="9" pathLength="100"/>
         </svg>
         <div class="dial-center">
-          <p class="dial-label">Рабочее время</p>
+          <p class="dial-label" data-i18n="workTime">Рабочее время</p>
           <p id="clock" class="clock">00:00:00</p>
-          <p id="goal" class="dial-goal">цель 8 ч 00 мин</p>
+          <p id="goal" class="dial-goal"></p>
         </div>
       </div>
 
       <div class="totals">
         <div class="total">
-          <p class="total-label">Рабочее время</p>
-          <p id="work-sum" class="total-value total-work">0 мин</p>
+          <p class="total-label" data-i18n="workTime">Рабочее время</p>
+          <p id="work-sum" class="total-value total-work"></p>
         </div>
         <div class="total">
-          <p class="total-label">Перерыв</p>
-          <p id="pause-sum" class="total-value total-pause">0 мин</p>
+          <p class="total-label" data-i18n="pause">Перерыв</p>
+          <p id="pause-sum" class="total-value total-pause"></p>
         </div>
       </div>
 
@@ -77,10 +77,10 @@
     <button id="backup-hint" class="unclosed-hint" type="button" hidden></button>
 
     <section class="card entries-card">
-      <h2 class="card-title">Записи за день</h2>
+      <h2 class="card-title" data-i18n="entriesTitle">Записи за день</h2>
       <ol id="entries" class="entries"></ol>
-      <p id="no-entries" class="empty">Записей пока нет. Нажми «Старт» или добавь запись вручную.</p>
-      <button id="add" class="btn btn-outline btn-wide" type="button">+ Добавить запись</button>
+      <p id="no-entries" class="empty" data-i18n="noEntriesToday">Записей пока нет. Нажми «Старт» или добавь запись вручную.</p>
+      <button id="add" class="btn btn-outline btn-wide" type="button" data-i18n="addEntry">+ Добавить запись</button>
     </section>
 
   </main>
@@ -89,8 +89,8 @@
   <!-- ===== Экран «Статистика» ===== -->
   <div id="view-stats" hidden>
     <header class="topbar">
-      <h1 class="topbar-title">Статистика</h1>
-      <button class="icon-btn js-settings" type="button" aria-label="Настройки">
+      <h1 class="topbar-title" data-i18n="stats">Статистика</h1>
+      <button class="icon-btn js-settings" type="button" aria-label="Настройки" data-i18n-aria="settings">
         <svg class="icon"><use href="#i-gear"/></svg>
       </button>
     </header>
@@ -99,20 +99,20 @@
 
       <section class="card week-card">
         <div class="week-nav">
-          <button id="st-prev" class="icon-btn" type="button" aria-label="Предыдущая неделя">
+          <button id="st-prev" class="icon-btn" type="button" aria-label="Предыдущая неделя" data-i18n-aria="prevWeek">
             <svg class="icon"><use href="#i-left"/></svg>
           </button>
           <!-- Нажатие на заголовок открывает календарь (системный выбор даты) -->
           <button id="st-title" class="week-title" type="button"></button>
-          <button id="st-next" class="icon-btn" type="button" aria-label="Следующая неделя">
+          <button id="st-next" class="icon-btn" type="button" aria-label="Следующая неделя" data-i18n-aria="nextWeek">
             <svg class="icon"><use href="#i-right"/></svg>
           </button>
           <input id="st-date" class="date-hidden" type="date" tabindex="-1" aria-hidden="true">
         </div>
         <div id="st-bars" class="bars"></div>
         <div class="week-sums">
-          <p class="week-row"><span>Рабочее время</span><strong id="st-work"></strong></p>
-          <p class="week-row"><span>Сальдо</span><strong id="st-balance"></strong></p>
+          <p class="week-row"><span data-i18n="workTime">Рабочее время</span><strong id="st-work"></strong></p>
+          <p class="week-row"><span data-i18n="saldo">Сальдо</span><strong id="st-balance"></strong></p>
         </div>
         <button id="st-close" class="btn btn-wide" type="button"></button>
         <p id="st-close-hint" class="note"></p>
@@ -123,17 +123,17 @@
         <h2 id="st-day-title" class="card-title"></h2>
         <p id="st-day-hint" class="note note-left"></p>
         <ol id="st-entries" class="entries"></ol>
-        <p id="st-no-entries" class="empty">Записей нет.</p>
-        <button id="st-add" class="btn btn-outline btn-wide" type="button">+ Добавить запись</button>
+        <p id="st-no-entries" class="empty" data-i18n="noEntries">Записей нет.</p>
+        <button id="st-add" class="btn btn-outline btn-wide" type="button" data-i18n="addEntry">+ Добавить запись</button>
         <label id="st-excused-row" class="check">
-          <input id="st-excused" type="checkbox"><span>Уважительная причина</span>
+          <input id="st-excused" type="checkbox"><span data-i18n="excused">Уважительная причина</span>
         </label>
         <input id="st-note" class="note-input" type="text" maxlength="120"
-               placeholder="Заметка: болезнь, отпуск, праздник" aria-label="Заметка">
+               placeholder="Заметка: болезнь, отпуск, праздник" aria-label="Заметка" data-i18n-ph="notePlaceholder" data-i18n-aria="note">
       </section>
 
       <section class="card overall-card">
-        <h2 class="card-title">Общее сальдо</h2>
+        <h2 class="card-title" data-i18n="overall">Общее сальдо</h2>
         <p id="st-total" class="overall-number"></p>
         <!-- Шкала: ноль посередине, минус влево, плюс вправо -->
         <div class="scale" aria-hidden="true">
@@ -148,49 +148,56 @@
   <!-- ===== Экран «Настройки» ===== -->
   <div id="view-settings" hidden>
     <header class="topbar topbar-sub">
-      <button id="settings-back" class="back-btn" type="button">‹ Назад</button>
-      <h1 class="topbar-title">Настройки</h1>
+      <button id="settings-back" class="back-btn" type="button" data-i18n="back">‹ Назад</button>
+      <h1 class="topbar-title" data-i18n="settings">Настройки</h1>
     </header>
     <main class="screen screen-plain">
+      <!-- Язык — первым: если переключился по ошибке, его легко найти. Названия языков — каждое на своём языке -->
       <section class="card settings-card">
-        <h2 class="card-title">Норма</h2>
+        <h2 id="lang-label" class="card-title" data-i18n="language">Язык</h2>
+        <div id="set-lang" class="segmented segmented-2" role="group" aria-labelledby="lang-label"></div>
+        <p id="set-saved-lang" class="saved" aria-live="polite"></p>
+      </section>
+
+      <section class="card settings-card">
+        <h2 class="card-title" data-i18n="norm">Норма</h2>
 
         <label class="setting" for="set-hours">
-          <span class="setting-name">Недельная норма</span>
+          <span class="setting-name" data-i18n="weeklyHours">Недельная норма</span>
           <span class="setting-input">
             <input id="set-hours" type="text" inputmode="decimal" autocomplete="off">
-            <span class="unit">ч</span>
+            <span class="unit" data-i18n="h">ч</span>
           </span>
         </label>
         <p id="set-hours-error" class="note note-error setting-note" role="alert"></p>
 
         <div class="setting setting-stack">
-          <span id="days-label" class="setting-name">Рабочие дни</span>
+          <span id="days-label" class="setting-name" data-i18n="workdays">Рабочие дни</span>
           <!-- Кнопки Пн–Вс: каждую можно включить или выключить -->
           <div id="set-days" class="segmented" role="group" aria-labelledby="days-label"></div>
           <p id="set-days-error" class="note note-error setting-note" role="alert"></p>
         </div>
 
-        <p class="goal-line">Цель дня: <strong id="set-goal">6 ч 00 мин</strong></p>
+        <p class="goal-line"><span data-i18n="dayGoal">Цель дня:</span> <strong id="set-goal"></strong></p>
         <p id="set-saved" class="saved" aria-live="polite"></p>
       </section>
 
       <section class="card settings-card">
-        <h2 class="card-title">Учёт</h2>
+        <h2 class="card-title" data-i18n="accounting">Учёт</h2>
         <label class="setting" for="set-balance">
-          <span class="setting-name">Стартовый баланс</span>
+          <span class="setting-name" data-i18n="startBalance">Стартовый баланс</span>
           <span class="setting-input">
             <input id="set-balance" type="text" autocomplete="off">
-            <span class="unit">ч</span>
+            <span class="unit" data-i18n="h">ч</span>
           </span>
         </label>
         <p id="set-balance-error" class="note note-error setting-note" role="alert"></p>
 
         <div class="setting setting-stack">
-          <label class="setting-name" for="set-start">Дата начала учёта</label>
+          <label class="setting-name" for="set-start" data-i18n="startDate">Дата начала учёта</label>
           <div class="start-row">
             <input id="set-start" class="date-input" type="date">
-            <button id="set-start-reset" class="btn-link" type="button">С первой записи</button>
+            <button id="set-start-reset" class="btn-link" type="button" data-i18n="fromFirst">С первой записи</button>
           </div>
           <p id="set-start-hint" class="setting-hint"></p>
         </div>
@@ -198,16 +205,15 @@
       </section>
 
       <section id="backup-card" class="card settings-card">
-        <h2 class="card-title">Резервная копия</h2>
-        <p class="setting-hint">Все данные одним файлом. Сохрани его в Google Drive, на почту или в «Загрузки» —
-          если телефон потеряется или сломается, данные можно будет вернуть.</p>
+        <h2 class="card-title" data-i18n="backupTitle">Резервная копия</h2>
+        <p class="setting-hint" data-i18n="backupText"></p>
         <p id="bk-last" class="backup-last"></p>
         <p id="bk-due" class="note note-error setting-note"></p>
         <div class="export-actions">
-          <button id="bk-share" class="btn btn-orange" type="button" hidden>Поделиться</button>
-          <button id="bk-download" class="btn btn-outline" type="button">Скачать</button>
+          <button id="bk-share" class="btn btn-orange" type="button" hidden data-i18n="share">Поделиться</button>
+          <button id="bk-download" class="btn btn-outline" type="button" data-i18n="download">Скачать</button>
         </div>
-        <button id="bk-restore" class="btn-link restore-link" type="button">Восстановить из файла</button>
+        <button id="bk-restore" class="btn-link restore-link" type="button" data-i18n="restoreFromFile">Восстановить из файла</button>
         <!-- Настоящий выбор файла спрятан; открываем его кнопкой выше -->
         <input id="bk-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
         <p id="bk-error" class="note note-error setting-note" role="alert"></p>
@@ -215,44 +221,44 @@
       </section>
 
       <section class="card settings-card">
-        <h2 class="card-title">Выгрузка для работодателя</h2>
-        <p class="setting-hint">Таблица CSV для Excel: один день — одна строка, заголовки по-немецки.</p>
+        <h2 class="card-title" data-i18n="exportTitle">Выгрузка для работодателя</h2>
+        <p class="setting-hint" data-i18n="exportText">Таблица CSV для Excel: один день — одна строка, заголовки по-немецки.</p>
         <div class="preset-row">
-          <button id="ex-last" class="chip" type="button">Прошлый месяц</button>
-          <button id="ex-this" class="chip" type="button">Этот месяц</button>
+          <button id="ex-last" class="chip" type="button" data-i18n="lastMonth">Прошлый месяц</button>
+          <button id="ex-this" class="chip" type="button" data-i18n="thisMonth">Этот месяц</button>
         </div>
         <div class="period-row">
-          <label class="period-field"><span>с</span><input id="ex-from" class="date-input" type="date"></label>
-          <label class="period-field"><span>по</span><input id="ex-to" class="date-input" type="date"></label>
+          <label class="period-field"><span data-i18n="from">с</span><input id="ex-from" class="date-input" type="date"></label>
+          <label class="period-field"><span data-i18n="to">по</span><input id="ex-to" class="date-input" type="date"></label>
         </div>
         <p id="ex-error" class="note note-error setting-note" role="alert"></p>
         <div class="export-actions">
-          <button id="ex-share" class="btn btn-orange" type="button" hidden>Поделиться</button>
-          <button id="ex-download" class="btn btn-outline" type="button">Скачать</button>
+          <button id="ex-share" class="btn btn-orange" type="button" hidden data-i18n="share">Поделиться</button>
+          <button id="ex-download" class="btn btn-outline" type="button" data-i18n="download">Скачать</button>
         </div>
       </section>
 
       <section class="card settings-card">
-        <h2 class="card-title">О приложении</h2>
-        <p class="setting"><span class="setting-name">Версия</span><span id="version" class="setting-value">—</span></p>
+        <h2 class="card-title" data-i18n="about">О приложении</h2>
+        <p class="setting"><span class="setting-name" data-i18n="version">Версия</span><span id="version" class="setting-value">—</span></p>
       </section>
     </main>
   </div>
 
-  <nav id="tabbar" class="tabbar" aria-label="Экраны">
+  <nav id="tabbar" class="tabbar" aria-label="Экраны" data-i18n-aria="screens">
     <button id="tab-today" class="tab tab-active" type="button" aria-current="page">
-      <svg class="icon"><use href="#i-clock"/></svg>Сегодня
+      <svg class="icon"><use href="#i-clock"/></svg><span data-i18n="today">Сегодня</span>
     </button>
     <button id="tab-stats" class="tab" type="button">
-      <svg class="icon"><use href="#i-bars"/></svg>Статистика
+      <svg class="icon"><use href="#i-bars"/></svg><span data-i18n="stats">Статистика</span>
     </button>
   </nav>
 
   <!-- Полоска обновления: появляется, когда новая версия скачана и ждёт -->
   <div id="update-bar" class="update-bar" role="status" hidden>
-    <span class="update-text">Новая версия</span>
-    <button id="update-later" class="update-later" type="button">Позже</button>
-    <button id="update-now" class="update-now" type="button">Обновить</button>
+    <span class="update-text" data-i18n="newVersion">Новая версия</span>
+    <button id="update-later" class="update-later" type="button" data-i18n="later">Позже</button>
+    <button id="update-now" class="update-now" type="button" data-i18n="update">Обновить</button>
   </div>
 
   <!-- Панель правки записи. <dialog> — встроенное в браузер модальное окно. -->
@@ -261,14 +267,14 @@
       <!-- autofocus на заголовке: окно открывается без курсора в поле (иначе сразу клавиатура) -->
       <h2 id="editor-title" class="sheet-title" tabindex="-1" autofocus>Изменить запись</h2>
       <div class="fields">
-        <label class="field">Начало <input id="ed-start" type="time"></label>
-        <label id="ed-end-field" class="field">Конец <input id="ed-end" type="time"></label>
-        <p id="ed-running" class="field field-running">Конец<span>идёт сейчас</span></p>
+        <label class="field"><span data-i18n="start">Начало</span> <input id="ed-start" type="time"></label>
+        <label id="ed-end-field" class="field"><span data-i18n="end">Конец</span> <input id="ed-end" type="time"></label>
+        <p id="ed-running" class="field field-running"><span data-i18n="end">Конец</span><span data-i18n="runningNow">идёт сейчас</span></p>
       </div>
       <p id="ed-error" class="note note-error" role="alert"></p>
       <div class="sheet-actions">
-        <button type="button" id="ed-cancel" class="btn btn-outline">Отмена</button>
-        <button type="submit" class="btn btn-orange">Сохранить</button>
+        <button type="button" id="ed-cancel" class="btn btn-outline" data-i18n="cancel">Отмена</button>
+        <button type="submit" class="btn btn-orange" data-i18n="save">Сохранить</button>
       </div>
       <button type="button" id="ed-delete" class="btn-text">Удалить запись</button>
     </form>
@@ -280,23 +286,23 @@
       <h2 id="unclosed-question" class="sheet-title"></h2>
       <p id="unclosed-info" class="sheet-text"></p>
       <div class="fields">
-        <label class="field">Закончил в <input id="unclosed-time" type="time"></label>
+        <label class="field"><span data-i18n="finishedAt">Закончил в</span> <input id="unclosed-time" type="time"></label>
       </div>
       <p id="unclosed-error" class="note note-error" role="alert"></p>
-      <button class="btn btn-orange btn-wide" type="submit">Сохранить</button>
+      <button class="btn btn-orange btn-wide" type="submit" data-i18n="save">Сохранить</button>
     </form>
   </dialog>
 
   <!-- Подтверждение восстановления: данные на телефоне будут заменены -->
   <dialog id="restore" class="sheet">
     <form method="dialog">
-      <h2 class="sheet-title">Восстановить из копии?</h2>
-      <p class="sheet-text">Копия от <strong id="rs-created"></strong>: <span id="rs-days"></span>.</p>
-      <p class="sheet-text">Все данные на этом телефоне будут заменены данными из копии. Отменить это нельзя.</p>
+      <h2 class="sheet-title" data-i18n="restoreQ">Восстановить из копии?</h2>
+      <p class="sheet-text"><span data-i18n="restoreFrom">Копия от</span> <strong id="rs-created"></strong>: <span id="rs-days"></span>.</p>
+      <p class="sheet-text" data-i18n="restoreWarn">Все данные на этом телефоне будут заменены данными из копии. Отменить это нельзя.</p>
       <p id="rs-error" class="note note-error" role="alert"></p>
       <div class="sheet-actions">
-        <button class="btn btn-outline" value="cancel">Отмена</button>
-        <button id="rs-confirm" class="btn btn-alarm" type="button">Заменить</button>
+        <button class="btn btn-outline" value="cancel" data-i18n="cancel">Отмена</button>
+        <button id="rs-confirm" class="btn btn-alarm" type="button" data-i18n="replace">Заменить</button>
       </div>
     </form>
   </dialog>

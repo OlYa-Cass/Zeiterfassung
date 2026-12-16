@@ -2,6 +2,8 @@
 // Они ничего не читают из базы и не трогают страницу — получают данные и возвращают результат.
 // Поэтому их легко проверять тестами (tests/test.html).
 
+import { t } from './i18n.js';
+
 // Состояния дня
 export const IDLE = 'idle';         // ещё не начал
 export const WORKING = 'working';   // работаю
@@ -70,10 +72,10 @@ export function pauseRequired(work) {
 // Подсказка о перерыве (время не вычитается, только напоминание) или null.
 export function pauseWarning(work, pause) {
   if (work > 9 * HOUR && pause < 45 * MINUTE) {
-    return `После 9 ч работы положено 45 мин перерыва. Сейчас: ${formatDuration(pause)}.`;
+    return t('pause45', formatDuration(pause));
   }
   if (work > 6 * HOUR && pause < 30 * MINUTE) {
-    return `После 6 ч работы положено 30 мин перерыва. Сейчас: ${formatDuration(pause)}.`;
+    return t('pause30', formatDuration(pause));
   }
   return null;
 }
@@ -82,16 +84,16 @@ export function pauseWarning(work, pause) {
 // candidate: { id (null — новая запись), start, end (null — отрезок идёт сейчас) }
 export function checkSegment(segments, candidate, now) {
   const { id, start, end } = candidate;
-  if (end !== null && end <= start) return 'Конец должен быть позже начала.';
-  if (start > now || (end !== null && end > now)) return 'Время не может быть позже текущего.';
+  if (end !== null && end <= start) return t('endAfterStart');
+  if (start > now || (end !== null && end > now)) return t('notFuture');
   const myEnd = end ?? now;
   for (const other of sortSegments(segments)) {
     if (other.id === id) continue;
     const otherEnd = other.end ?? now;
     // Два отрезка пересекаются, если каждый начинается раньше, чем кончается другой
     if (start < otherEnd && other.start < myEnd) {
-      const until = other.end === null ? 'сейчас' : formatTime(other.end);
-      return `Пересекается с записью ${formatTime(other.start)}–${until}.`;
+      const until = other.end === null ? t('now') : formatTime(other.end);
+      return t('overlap', `${formatTime(other.start)}–${until}`);
     }
   }
   return null;
@@ -175,10 +177,10 @@ export function unclosedDays(segmentsByDate, daysByDate, today) {
 export function checkClosingTime(segments, ts) {
   const last = sortSegments(segments).at(-1);
   if (last.end === null && ts <= last.start) {
-    return `Конец должен быть позже начала работы (${formatTime(last.start)}).`;
+    return t('closeAfterWorkStart', formatTime(last.start));
   }
   if (last.end !== null && ts < last.end) {
-    return `Конец не может быть раньше последней записи (${formatTime(last.end)}).`;
+    return t('closeAfterLast', formatTime(last.end));
   }
   return null;
 }
@@ -197,21 +199,20 @@ export function formatDuration(ms) {
   const total = Math.max(0, Math.floor(ms / MINUTE));
   const h = Math.floor(total / 60);
   const m = total % 60;
-  return h > 0 ? `${h} ч ${pad(m)} мин` : `${m} мин`;
+  return h > 0 ? t('durationHM', { h, m: pad(m) }) : t('durationM', { m });
 }
 
 // Всегда с часами: '8 ч 00 мин', '0 ч 25 мин' (подпись под таймером)
 export function formatHoursMinutes(ms) {
   const total = Math.max(0, Math.floor(ms / MINUTE));
-  return `${Math.floor(total / 60)} ч ${pad(total % 60)} мин`;
+  return t('durationHM', { h: Math.floor(total / 60), m: pad(total % 60) });
 }
 
-const WEEKDAYS = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
 
 // '2026-12-16' → 'Среда, 16.12.2026'
 export function formatDayTitle(date) {
   const [y, m, d] = date.split('-').map(Number);
-  return `${WEEKDAYS[new Date(y, m - 1, d).getDay()]}, ${formatDate(date)}`;
+  return `${t('weekdays')[new Date(y, m - 1, d).getDay()]}, ${formatDate(date)}`;
 }
 
 // момент → '08:05'

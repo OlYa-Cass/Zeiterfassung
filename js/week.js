@@ -1,6 +1,7 @@
 // Неделя и сальдо: только «чистые» функции, как в model.js.
 // Даты везде — строки 'ГГГГ-ММ-ДД' (ключи дней), время — миллисекунды.
 import { dayTotals, dayState, dayGoal, FINISHED } from './model.js';
+import { t } from './i18n.js';
 
 const HOUR = 3600000;
 
@@ -47,24 +48,23 @@ export function isoWeek(key) {
   return 1 + Math.round((thursday - week1Monday) / (7 * 24 * HOUR));
 }
 
-const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
-  'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-const MONTHS_GENITIVE = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
-  'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-export const WEEKDAY_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']; // с понедельника
+// Названия дней и месяцев — из словаря (i18n.js): зависят от языка.
+// Короткие дни недели с понедельника: ['Пн', …] или ['Mo', …]
+export const weekdayShort = () => t('weekdayShort');
 
 // 'Декабрь, неделя 51'; на стыке месяцев — 'Декабрь – январь, неделя 1'
 export function weekTitle(monday) {
   const first = parseDate(monday).getMonth();
   const last = parseDate(addDays(monday, 6)).getMonth();
-  const months = first === last ? MONTHS[first] : `${MONTHS[first]} – ${MONTHS[last].toLowerCase()}`;
-  return `${months}, неделя ${isoWeek(monday)}`;
+  const names = t('months');
+  const months = first === last ? names[first] : t('monthRange', { a: names[first], b: names[last] });
+  return t('weekTitle', { months, week: isoWeek(monday) });
 }
 
 // '2026-12-16' → '16 декабря 2026'
 export function longDate(key) {
   const d = parseDate(key);
-  return `${d.getDate()} ${MONTHS_GENITIVE[d.getMonth()]} ${d.getFullYear()}`;
+  return t('longDate', { day: d.getDate(), month: t('monthsOf')[d.getMonth()], year: d.getFullYear() });
 }
 
 // ---------- Сальдо ----------
@@ -154,6 +154,6 @@ export function formatHours(ms) {
 // Сальдо со значком: плюс △, минус ▽. '△ 1,5 ч', '▽ 2,5 ч', '0 ч'
 export function formatSaldo(ms) {
   const text = formatHours(ms);
-  if (text === '0') return '0 ч';
-  return `${ms > 0 ? '△' : '▽'} ${text} ч`;
+  if (text === '0') return `0 ${t('h')}`;
+  return `${ms > 0 ? '△' : '▽'} ${text} ${t('h')}`;
 }

@@ -4,6 +4,7 @@ import * as M from './model.js';
 import * as W from './week.js';
 import * as DB from './db.js';
 import { $, el, EntryList } from './ui.js';
+import { t } from './i18n.js';
 
 const HOUR = 3600000;
 
@@ -121,7 +122,7 @@ export function createStats(app) {
         const fill = el('span', 'bar-fill');
         col.append(fill);
         const hours = el('span', 'bar-hours');
-        b.append(el('span', 'bar-day', W.WEEKDAY_SHORT[i]), date, col, hours);
+        b.append(el('span', 'bar-day', W.weekdayShort()[i]), date, col, hours);
         b.addEventListener('click', () => { selected = d.date; render(); });
         return { b, fill, hours };
       });
@@ -137,12 +138,12 @@ export function createStats(app) {
       else if (d.kind === 'empty') label = '0';
       else if (d.worked > 0) label = W.formatHours(d.worked);
       hours.textContent = label;
-      b.setAttribute('aria-label', `${W.WEEKDAY_SHORT[i]}, ${M.formatDate(d.date)}: ${label || 'нет записей'}`);
+      b.setAttribute('aria-label', `${W.weekdayShort()[i]}, ${M.formatDate(d.date)}: ${label || t('barEmpty')}`);
     });
   }
 
   function renderWeekSums(week, closed, today) {
-    $('st-work').textContent = `${W.formatHours(week.work)} ч`;
+    $('st-work').textContent = `${W.formatHours(week.work)} ${t('h')}`;
     // У закрытой недели — сальдо, запомненное при закрытии
     const balance = closed ? closed.balance : week.balance;
     const saldo = $('st-balance');
@@ -154,24 +155,24 @@ export function createStats(app) {
     if (closed) {
       btn.hidden = false;
       btn.className = 'btn btn-outline btn-wide';
-      btn.textContent = 'Открыть снова';
+      btn.textContent = t('reopenWeek');
       hint.textContent = '';
     } else if (W.canCloseWeek(monday, today)) {
       btn.hidden = false;
       btn.className = 'btn btn-orange btn-wide';
-      btn.textContent = 'Закрыть неделю';
+      btn.textContent = t('closeWeek');
       hint.textContent = '';
     } else {
       btn.hidden = true;
-      hint.textContent = 'Закрыть неделю можно с понедельника следующей недели.';
+      hint.textContent = t('closeLater');
     }
   }
 
   function dayTitle(info) {
-    const hours = `${W.formatHours(info.worked)} ч`;
-    if (info.excused) return `${W.longDate(info.date)} · уважительная причина`;
+    const hours = `${W.formatHours(info.worked)} ${t('h')}`;
+    if (info.excused) return t('dayExcused', W.longDate(info.date));
     if (!info.workday) return `${W.longDate(info.date)} · ${hours}`;
-    return `${W.longDate(info.date)} · ${hours} из ${W.formatHours(info.goal)} ч`;
+    return t('dayOf', { date: W.longDate(info.date), hours, goal: `${W.formatHours(info.goal)} ${t('h')}` });
   }
 
   function renderDay(week, closed, now) {
@@ -182,8 +183,8 @@ export function createStats(app) {
 
     const readOnly = Boolean(closed) || info.future;
     let hint = '';
-    if (info.future) hint = 'Этот день ещё не наступил.';
-    else if (closed) hint = 'Неделя закрыта. Чтобы править, нажми «Открыть снова».';
+    if (info.future) hint = t('futureDay');
+    else if (closed) hint = t('weekClosed');
     $('st-day-hint').textContent = hint;
 
     list.readOnly = readOnly;
@@ -205,7 +206,7 @@ export function createStats(app) {
     const total = W.overallBalance(settings, data.weeks);
     const hours = W.formatHours(total);
     const big = $('st-total');
-    big.textContent = hours === '0' ? '0 ч' : `${total > 0 ? '+' : '−'}${hours} ч`;
+    big.textContent = hours === '0' ? `0 ${t('h')}` : `${total > 0 ? '+' : '−'}${hours} ${t('h')}`;
     big.className = 'overall-number ' + (total > 0 ? 'saldo-plus' : 'saldo-minus');
 
     // Шкала: половина ширины = граница (±20 ч или больше)
@@ -222,8 +223,8 @@ export function createStats(app) {
     const currentClosed = closedRecord(current);
     const currentWeek = W.weekInfo(current, data, settings, today, now);
     $('st-current').textContent = currentClosed
-      ? `Текущая неделя: ${W.formatSaldo(currentClosed.balance)} (закрыта)`
-      : `Текущая неделя: ${W.formatSaldo(currentWeek.balance)} (не закрыта)`;
+      ? t('currentWeek', { saldo: W.formatSaldo(currentClosed.balance), closed: true })
+      : t('currentWeek', { saldo: W.formatSaldo(currentWeek.balance), closed: false });
   }
 
   // «Неделя N не закрыта» — если прошлая неделя не закрыта, а в ней есть учтённые дни
@@ -233,7 +234,7 @@ export function createStats(app) {
     const show = !closedRecord(prev) && prevWeek.days.some((d) => d.counted) && monday !== prev;
     const hint = $('st-unclosed');
     hint.hidden = !show;
-    hint.textContent = show ? `Неделя ${W.isoWeek(prev)} не закрыта — открыть` : '';
+    hint.textContent = show ? t('unclosedWeek', W.isoWeek(prev)) : '';
   }
 
   // Открыть экран: каждый раз на текущей неделе с выбранным сегодняшним днём
@@ -241,5 +242,8 @@ export function createStats(app) {
     goToWeek(currentMonday(), app.getState().today);
   }
 
-  return { open, render, tick };
+  // Сменился язык — столбики с подписями дней создать заново
+  const relabel = () => { barNodes = []; };
+
+  return { open, render, tick, relabel };
 }
