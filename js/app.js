@@ -146,12 +146,12 @@ function button(iconName, text, className, action) {
   return b;
 }
 
-// Кнопка, которая срабатывает только после удержания HOLD_MS.
-// Защита от случайного нажатия в кармане или на ходу.
-function holdButton(iconName, text, className, action) {
-  const b = el('button', className);
-  b.type = 'button';
-  b.append(icon(iconName), el('span', null, text));
+// Удержание: кнопка срабатывает, только если держать её ms миллисекунд.
+// Защита от случайного нажатия — в кармане, на ходу или по ошибке.
+// Полоса заполнения — в CSS (класс btn-hold, длительность — переменная --hold).
+// onDone — удержал до конца; onCancel — отпустил раньше.
+function attachHold(b, ms, onDone, onCancel) {
+  b.style.setProperty('--hold', `${ms}ms`);
   let timer = null;
 
   const cancel = () => {
@@ -159,23 +159,31 @@ function holdButton(iconName, text, className, action) {
     clearTimeout(timer);
     timer = null;
     b.classList.remove('holding');
-    $('hint').textContent = t('holdHint');
+    onCancel();
   };
 
   // pointer* — общие события для пальца и мыши
   b.addEventListener('pointerdown', () => {
-    $('hint').textContent = '';
     b.classList.add('holding'); // CSS запускает заполнение полосы
     timer = setTimeout(() => {
       timer = null;
       b.classList.remove('holding');
-      act(action);
-    }, HOLD_MS);
+      onDone();
+    }, ms);
   });
   b.addEventListener('pointerup', cancel);
   b.addEventListener('pointerleave', cancel);
   b.addEventListener('pointercancel', cancel);
   b.addEventListener('contextmenu', (e) => e.preventDefault()); // меню долгого нажатия Android
+}
+
+// «Стоп» — удержание HOLD_MS
+function holdButton(iconName, text, className, action) {
+  const b = el('button', className);
+  b.type = 'button';
+  b.append(icon(iconName), el('span', null, text));
+  b.addEventListener('pointerdown', () => { $('hint').textContent = ''; });
+  attachHold(b, HOLD_MS, () => act(action), () => { $('hint').textContent = t('holdHint'); });
   return b;
 }
 
@@ -649,7 +657,12 @@ $('wipe').addEventListener('click', () => {
   $('wipe-dialog').showModal();
 });
 
-$('wipe-confirm').addEventListener('click', async () => {
+// «Удалить» срабатывает только после удержания 3 секунды (решение 16.12.2026: защита от случайности).
+// Отпустил раньше — подсказка под кнопкой становится заметнее.
+attachHold($('wipe-confirm'), 3000, wipeEverything, () => $('wipe-hint').classList.add('note-warning'));
+$('wipe').addEventListener('click', () => $('wipe-hint').classList.remove('note-warning'));
+
+async function wipeEverything() {
   try {
     await DB.wipeAll();
     $('wipe-dialog').close();
@@ -662,7 +675,7 @@ $('wipe-confirm').addEventListener('click', async () => {
     console.error(error);
     $('wipe-error').textContent = t('wipeFailed');
   }
-});
+}
 
 // ================= Незакрытая смена =================
 

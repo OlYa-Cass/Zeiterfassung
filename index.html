@@ -318,10 +318,11 @@
     <form method="dialog">
       <h2 class="sheet-title" data-i18n="wipeQ">Удалить все данные?</h2>
       <p class="sheet-text" data-i18n="wipeWarn"></p>
+      <p id="wipe-hint" class="note" data-i18n="wipeHold"></p>
       <p id="wipe-error" class="note note-error" role="alert"></p>
       <div class="sheet-actions">
         <button class="btn btn-outline" value="cancel" data-i18n="cancel">Отмена</button>
-        <button id="wipe-confirm" class="btn btn-alarm" type="button" data-i18n="wipeConfirm">Удалить</button>
+        <button id="wipe-confirm" class="btn btn-alarm btn-hold" type="button"><span data-i18n="wipeConfirm">Удалить</span></button>
       </div>
     </form>
   </dialog>

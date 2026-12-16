@@ -151,6 +151,7 @@ const ru = {
   wipeWarn: 'Записи, недели и настройки на этом телефоне будут удалены. Отменить это нельзя. ' +
     'Если данные нужны — сначала сохрани резервную копию.',
   wipeConfirm: 'Удалить',
+  wipeHold: 'Удерживай «Удалить» 3 секунды',
   wiped: 'Все данные удалены',
   wipeFailed: 'Не удалось удалить. Данные на телефоне не изменились.',
   bkNotJson: 'Это не файл копии: его не получается прочитать.',
@@ -312,6 +313,7 @@ const de = {
   wipeWarn: 'Einträge, Wochen und Einstellungen auf diesem Handy werden gelöscht. Das lässt sich nicht rückgängig machen. ' +
     'Wenn du die Daten noch brauchst, erstelle zuerst eine Sicherung.',
   wipeConfirm: 'Löschen',
+  wipeHold: 'Halte »Löschen« 3 Sekunden gedrückt',
   wiped: 'Alle Daten gelöscht',
   wipeFailed: 'Löschen fehlgeschlagen. Die Daten auf dem Handy sind unverändert.',
   bkNotJson: 'Das ist keine Sicherungsdatei: Sie lässt sich nicht lesen.',

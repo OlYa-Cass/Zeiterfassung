@@ -190,7 +190,7 @@ button { font: inherit; color: inherit; }
   transform: scaleX(0);
   transform-origin: left;
 }
-.btn-hold.holding::before { transform: scaleX(1); transition: transform 1s linear; }
+.btn-hold.holding::before { transform: scaleX(1); transition: transform var(--hold, 1s) linear; } /* --hold задаёт JS */
 .btn-hold > * { position: relative; }
 
 /* ---- Подсказки ---- */
