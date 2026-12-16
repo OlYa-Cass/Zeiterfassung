@@ -304,31 +304,40 @@ button { font: inherit; color: inherit; }
 .sheet-title { font-size: 1.125rem; font-weight: 800; margin-bottom: 6px; }
 .sheet-text { color: var(--gray-text); margin-bottom: 6px; }
 
-.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 4px; }
-.fields:has(> .field:only-child) { grid-template-columns: 1fr; }
+/* Поля друг под другом: подпись слева, время справа.
+   Поле времени в Chrome на Android не сжимается, поэтому два рядом на узком экране
+   (или при крупном системном шрифте) вылезали за край. */
+.fields { display: grid; gap: 10px; margin: 14px 0 4px; }
 .field {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.875rem;
-  font-weight: 600;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding-left: 14px;
+  border: 2px solid var(--gray);
+  border-radius: 16px;
+  font-weight: 700;
   color: var(--gray-text);
 }
 .field[hidden] { display: none; }
+.field:focus-within { border-color: var(--orange); }
 .field input {
+  flex: 1;                /* поле времени занимает всё место справа от подписи */
+  min-width: 0;           /* и может сжиматься внутри строки */
   font: inherit;
-  font-size: 1.375rem;
+  font-size: 1.25rem;
   font-weight: 800;
   color: var(--graphite);
-  padding: 8px 10px;
-  border: 2px solid var(--gray);
-  border-radius: 14px;
-  background: var(--white);
+  text-align: right;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
   font-variant-numeric: tabular-nums;
 }
-.field input:focus { border-color: var(--orange); outline: none; }
+.field input:focus { outline: none; }
 .field-running span {
-  padding: 10px 0;
+  padding-right: 14px;
   font-size: 1.125rem;
   font-weight: 800;
   color: var(--orange);
