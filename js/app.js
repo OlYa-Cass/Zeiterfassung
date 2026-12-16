@@ -5,6 +5,7 @@ import * as W from './week.js';
 import * as DB from './db.js';
 import { $, el, icon, EntryList, expanded } from './ui.js';
 import { createStats } from './stats.js';
+import * as CSV from './csv.js';
 
 const HOLD_MS = 1000; // «Стоп» нужно удерживать 1 секунду
 
@@ -320,6 +321,7 @@ function fillSettings() {
   renderDays();
   renderGoalLine(settings);
   renderStartHint();
+  fillExport();
 }
 
 // Кнопки Пн–Вс: каждую можно включить или выключить
@@ -412,6 +414,72 @@ $('set-start').addEventListener('change', () => {
 $('set-start-reset').addEventListener('click', () => {
   $('set-start').value = '';
   saveSettings({ startDate: null }, 'set-saved-2');
+});
+
+// ================= Выгрузка CSV =================
+
+function setPeriod([from, to]) {
+  $('ex-from').value = from;
+  $('ex-to').value = to;
+  $('ex-error').textContent = '';
+}
+
+function fillExport() {
+  $('ex-from').max = $('ex-to').max = today;
+  setPeriod(CSV.monthRange(today, -1)); // по умолчанию — прошлый месяц
+}
+
+$('ex-last').addEventListener('click', () => setPeriod(CSV.monthRange(today, -1)));
+$('ex-this').addEventListener('click', () => setPeriod(CSV.monthRange(today, 0)));
+
+// Собрать файл за выбранный период; при ошибке в датах — показать её и вернуть null
+async function makeFile() {
+  const from = $('ex-from').value;
+  const to = $('ex-to').value;
+  let problem = '';
+  if (!from || !to) problem = 'Укажи обе даты.';
+  else if (from > to) problem = 'Дата «с» позже даты «по».';
+  else if (to > today) problem = 'Дата «по» не может быть в будущем.';
+  $('ex-error').textContent = problem;
+  if (problem) return null;
+
+  const all = await DB.loadEverything(); // свежие данные из базы
+  const text = CSV.buildCsv(from, to, all, M.withDefaults(all.settings), today, Date.now());
+  // '﻿' — BOM: по нему Excel понимает, что файл в UTF-8 (иначе кириллица и ä сломаются)
+  return new File(['﻿' + text], CSV.fileName(from, to), { type: 'text/csv' });
+}
+
+// «Поделиться» — системное меню Android (почта, мессенджеры, Drive).
+// Есть не во всех браузерах, поэтому кнопку показываем, только если телефон умеет делиться файлами.
+const probe = new File([''], 'probe.csv', { type: 'text/csv' });
+$('ex-share').hidden = !(navigator.canShare && navigator.canShare({ files: [probe] }));
+
+$('ex-share').addEventListener('click', async () => {
+  try {
+    const file = await makeFile();
+    if (file) await navigator.share({ files: [file], title: file.name });
+  } catch (error) {
+    if (error.name === 'AbortError') return; // закрыл меню, ничего не выбрав — это не ошибка
+    console.error(error);
+    $('ex-error').textContent = 'Не удалось поделиться. Попробуй «Скачать».';
+  }
+});
+
+// «Скачать» — временная ссылка на файл в памяти и «нажатие» на неё
+$('ex-download').addEventListener('click', async () => {
+  try {
+    const file = await makeFile();
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const link = el('a');
+    link.href = url;
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000); // освободить память чуть позже
+  } catch (error) {
+    console.error(error);
+    $('ex-error').textContent = 'Не удалось создать файл. Попробуй ещё раз.';
+  }
 });
 
 // ================= Незакрытая смена =================

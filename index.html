@@ -195,6 +195,24 @@
       </section>
 
       <section class="card settings-card">
+        <h2 class="card-title">Выгрузка для работодателя</h2>
+        <p class="setting-hint">Таблица CSV для Excel: один день — одна строка, заголовки по-немецки.</p>
+        <div class="preset-row">
+          <button id="ex-last" class="chip" type="button">Прошлый месяц</button>
+          <button id="ex-this" class="chip" type="button">Этот месяц</button>
+        </div>
+        <div class="period-row">
+          <label class="period-field"><span>с</span><input id="ex-from" class="date-input" type="date"></label>
+          <label class="period-field"><span>по</span><input id="ex-to" class="date-input" type="date"></label>
+        </div>
+        <p id="ex-error" class="note note-error setting-note" role="alert"></p>
+        <div class="export-actions">
+          <button id="ex-share" class="btn btn-orange" type="button" hidden>Поделиться</button>
+          <button id="ex-download" class="btn btn-outline" type="button">Скачать</button>
+        </div>
+      </section>
+
+      <section class="card settings-card">
         <h2 class="card-title">О приложении</h2>
         <p class="setting"><span class="setting-name">Версия</span><span id="version" class="setting-value">—</span></p>
       </section>

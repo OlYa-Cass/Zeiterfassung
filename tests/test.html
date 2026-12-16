@@ -19,6 +19,7 @@
   <script type="module">
     import * as M from '../js/model.js';
     import * as W from '../js/week.js';
+    import * as CSV from '../js/csv.js';
 
     const results = document.getElementById('results');
     let failed = 0;
@@ -216,6 +217,59 @@
     check('сальдо недели', [wk.work, wk.balance], [7 * H, -5 * H]);
     check('общее сальдо = старт + закрытые недели',
       W.overallBalance({ startBalance: 2.5 }, [{ balance: H }, { balance: -3 * H }]), 0.5 * H);
+
+    // ---- Этап 5: выгрузка CSV ----
+    {
+      const at = (d, hm) => M.timeOnDate(d, hm);
+      const s = (d, a, b) => ({ date: d, start: at(d, a), end: b ? at(d, b) : null, edited: null });
+      const closed = (d, hm) => ({ date: d, closedAt: at(d, hm), excused: false, note: '' });
+      const ex = {
+        segmentsByDate: {
+          '2026-12-07': [s('2026-12-07', '12:30', '14:30'), s('2026-12-07', '08:00', '12:00')], // порядок перепутан нарочно
+          '2026-12-10': [s('2026-12-10', '08:00', '15:00')],
+          '2026-12-11': [s('2026-12-11', '08:00', '13:30')],
+          '2026-12-12': [s('2026-12-12', '10:00', '12:15')],
+          [D]: [s(D, '08:00', null)],
+        },
+        daysByDate: {
+          '2026-12-07': closed('2026-12-07', '14:30'),
+          '2026-12-09': { date: '2026-12-09', closedAt: null, excused: true, note: 'Arzt; "Termin"' },
+          '2026-12-10': closed('2026-12-10', '15:00'),
+          '2026-12-11': closed('2026-12-11', '13:30'),
+          '2026-12-12': closed('2026-12-12', '12:15'),
+          [D]: { date: D, closedAt: null, excused: false, note: '' },
+        },
+        weeks: [],
+      };
+      const NOW = t('10:00');
+      const rows = CSV.exportRows('2026-12-07', '2026-12-13', ex, DEF, D, NOW);
+      check('CSV: рабочий день с перерывом', rows[0], ['07.12.2026', 'Mo', '08:00', '14:30', '0,50', '6,00', '6,00', '0,00', '']);
+      check('CSV: пустой рабочий день — минус норма', rows[1], ['08.12.2026', 'Di', '', '', '0,00', '0,00', '6,00', '-6,00', '']);
+      check('CSV: уважительная причина с заметкой', rows[2], ['09.12.2026', 'Mi', '', '', '0,00', '0,00', '0,00', '0,00', 'Entschuldigt: Arzt; "Termin"']);
+      check('CSV: недоработка -0,50', rows[4].slice(5, 8), ['5,50', '6,00', '-0,50']);
+      check('CSV: работа в выходной', rows[5], ['12.12.2026', 'Sa', '10:00', '12:15', '0,00', '2,25', '0,00', '2,25', 'Arbeitsfreier Tag']);
+      check('CSV: пустое воскресенье пропущено, строка Summe последняя', [rows.length, rows[6][0]], [7, 'Summe']);
+      check('CSV: итоги', rows[6].slice(4, 8), ['0,50', '20,75', '24,00', '-3,25']);
+
+      const text = CSV.buildCsv('2026-12-07', '2026-12-08', ex, DEF, D, NOW);
+      check('CSV: заголовок, «;», переносы \\r\\n', text.split('\r\n')[0], 'Datum;Tag;Beginn;Ende;Pause;Arbeitszeit;Soll;Saldo;Bemerkung');
+      check('CSV: «;» и кавычки в заметке экранируются',
+        CSV.buildCsv('2026-12-09', '2026-12-09', ex, DEF, D, NOW).split('\r\n')[1],
+        '09.12.2026;Mi;;;0,00;0,00;0,00;0,00;"Entschuldigt: Arzt; ""Termin"""');
+
+      const closedWeek = { ...ex, weeks: [{ week: '2026-12-07', closedAt: 1, balance: 0, weeklyHours: 40, workWeekdays: [1, 2, 3, 4, 5] }] };
+      check('CSV: у закрытой недели — норма при закрытии', CSV.exportRows('2026-12-07', '2026-12-07', closedWeek, DEF, D, NOW)[0][6], '8,00');
+      check('CSV: до даты начала учёта Soll и Saldo пустые',
+        CSV.exportRows('2026-12-07', '2026-12-07', ex, { ...DEF, startDate: '2026-12-10' }, D, NOW)[0].slice(6, 8), ['', '']);
+      check('CSV: сегодня, смена идёт', CSV.exportRows(D, D, ex, DEF, D, NOW)[0],
+        ['16.12.2026', 'Mi', '08:00', '', '0,00', '2,00', '', '', 'läuft noch']);
+      check('CSV: будущее не выгружается', CSV.exportRows('2026-12-17', '2026-12-20', ex, DEF, D, NOW).length, 1);
+      check('CSV: прошлый месяц', CSV.monthRange(D, -1), ['2026-11-01', '2026-11-30']);
+      check('CSV: этот месяц — по сегодня', CSV.monthRange(D, 0), ['2026-12-01', D]);
+      check('CSV: прошлый месяц в январе — декабрь', CSV.monthRange('2027-01-05', -1), ['2026-12-01', '2026-12-31']);
+      check('CSV: имя файла', CSV.fileName('2026-11-01', '2026-11-30'), 'Arbeitszeit_2026-11-01_bis_2026-11-30.csv');
+      check('CSV: -0,00 не бывает', CSV.decimalHours(-1000), '0,00');
+    }
 
     // ---- База (только localhost) ----
     // Стереть базу; Promise с ошибкой, если браузер не дал это сделать

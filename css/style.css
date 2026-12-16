@@ -468,6 +468,26 @@ button { font: inherit; color: inherit; }
   cursor: pointer;
 }
 
+/* ---- Выгрузка CSV (в настройках) ---- */
+.preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 10px; }
+.chip {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 2px solid var(--gray);
+  border-radius: 20px;
+  background: var(--white);
+  color: var(--graphite);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.chip:active { border-color: var(--orange); color: var(--orange); }
+.period-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.period-field { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.period-field span { min-width: 1.4em; color: var(--gray-text); }
+.export-actions { display: flex; gap: 10px; margin-top: 12px; }
+.export-actions .btn { flex: 1; }
+
 /* ---- Экран «Статистика» ---- */
 .unclosed-hint {
   display: block;
