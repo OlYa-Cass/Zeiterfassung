@@ -49,11 +49,13 @@ function renderNumbers() {
   clock.classList.toggle('clock-frozen', state === M.PAUSED);
   clock.classList.toggle('clock-long', work > M.LONG_SHIFT);
 
-  $('goal').textContent = work < goal
-    ? `цель ${M.formatHoursMinutes(goal)}`
-    : `+${M.formatHoursMinutes(work - goal)} сверх цели`;
+  // В выходной цели нет: всё отработанное идёт в плюс
+  if (!W.isWorkday(today, settings)) $('goal').textContent = 'выходной · всё в плюс';
+  else if (work < goal) $('goal').textContent = `цель ${M.formatHoursMinutes(goal)}`;
+  else $('goal').textContent = `+${M.formatHoursMinutes(work - goal)} сверх цели`;
 
-  // Набранное кольцо остаётся полным, время идёт дальше
+  // Набранное кольцо остаётся полным, время идёт дальше.
+  // В выходной кольцо — ориентир относительно обычной цели дня.
   setRing($('ring-work'), work / goal);
   setRing($('ring-pause'), pause / M.pauseRequired(work));
 
