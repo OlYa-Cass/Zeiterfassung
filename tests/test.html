@@ -97,6 +97,43 @@
     check('на паузе: конец раньше последней записи — ошибка',
       M.checkClosingTime([seg('08:00', '12:00')], t('11:00')), 'Конец не может быть раньше последней записи (12:00).');
 
+    // ---- Этап 3: форматы, перерыв, проверка правки ----
+    check('formatDuration с ведущим нулём минут', M.formatDuration(65 * MIN), '1 ч 05 мин');
+    check('formatHoursMinutes цель', M.formatHoursMinutes(8 * H), '8 ч 00 мин');
+    check('formatHoursMinutes сверх цели', M.formatHoursMinutes(25 * MIN), '0 ч 25 мин');
+    check('formatDayTitle', M.formatDayTitle('2026-12-16'), 'Среда, 16.12.2026');
+
+    check('положено 30 мин до 9 ч', M.pauseRequired(9 * H), 30 * MIN);
+    check('положено 45 мин после 9 ч', M.pauseRequired(9 * H + MIN), 45 * MIN);
+    check('нет подсказки до 6 ч', M.pauseWarning(6 * H, 0), null);
+    check('подсказка после 6 ч без 30 мин',
+      M.pauseWarning(6 * H + MIN, 10 * MIN), 'После 6 ч работы положено 30 мин перерыва. Сейчас: 10 мин.');
+    check('нет подсказки после 6 ч с 30 мин', M.pauseWarning(7 * H, 30 * MIN), null);
+    check('подсказка после 9 ч без 45 мин',
+      M.pauseWarning(9 * H + MIN, 30 * MIN), 'После 9 ч работы положено 45 мин перерыва. Сейчас: 30 мин.');
+
+    const daySegs = [
+      { id: 1, start: t('08:00'), end: t('09:50') },
+      { id: 2, start: t('10:00'), end: null }, // идёт сейчас
+    ];
+    const now = t('12:00');
+    check('правка: конец раньше начала',
+      M.checkSegment(daySegs, { id: 1, start: t('09:00'), end: t('08:30') }, now), 'Конец должен быть позже начала.');
+    check('правка: время в будущем',
+      M.checkSegment(daySegs, { id: 1, start: t('08:00'), end: t('12:30') }, now), 'Время не может быть позже текущего.');
+    check('правка: пересечение с идущей записью',
+      M.checkSegment(daySegs, { id: 1, start: t('08:00'), end: t('10:30') }, now), 'Пересекается с записью 10:00–сейчас.');
+    check('правка: своя запись не мешает себе',
+      M.checkSegment(daySegs, { id: 1, start: t('07:30'), end: t('09:55') }, now), null);
+    check('правка: встык (конец = начало соседа) можно',
+      M.checkSegment(daySegs, { id: 1, start: t('08:00'), end: t('10:00') }, now), null);
+    check('новая запись внутри существующей',
+      M.checkSegment(daySegs, { id: null, start: t('08:30'), end: t('09:00') }, now), 'Пересекается с записью 08:00–09:50.');
+    check('новая запись в промежутке',
+      M.checkSegment(daySegs, { id: null, start: t('09:50'), end: t('10:00') }, now), null);
+    check('идущая запись: начало раньше конца предыдущей',
+      M.checkSegment(daySegs, { id: 2, start: t('09:30'), end: null }, now), 'Пересекается с записью 08:00–09:50.');
+
     // ---- База (только localhost) ----
     // Стереть базу; Promise с ошибкой, если браузер не дал это сделать
     const dropDb = (name) => new Promise((res, rej) => {
@@ -148,6 +185,43 @@
       check('БД: после ответа незакрытых нет', M.unclosedDays(all.segmentsByDate, all.daysByDate, '2030-01-09'), []);
       check('БД: пометка «исправлено» с исходными значениями',
         all.segmentsByDate[past][0].edited, { at: 12345, original: { start: M.timeOnDate(past, '09:00'), end: null } });
+
+      // ---- Этап 3: правка, добавление, удаление ----
+      // День today закончен (Стоп в 17:00): 08:00–12:00, 12:30–17:00
+      r = await DB.loadDay(today);
+      const [first, second] = M.sortSegments(r.segments);
+
+      await DB.updateSegment(today, second.id, second.start, at('16:30'), 111);
+      r = await DB.loadDay(today);
+      check('БД: правка конца в закрытом дне — Стоп сдвигается, лишней паузы нет',
+        M.dayTotals(r.segments, r.day, at('20:00')), { work: 8 * H, pause: 30 * MIN });
+      let edited = r.segments.find((s) => s.id === second.id).edited;
+      check('БД: исходные значения после первой правки', edited.original, { start: at('12:30'), end: at('17:00') });
+
+      await DB.updateSegment(today, second.id, second.start, at('16:00'), 222);
+      r = await DB.loadDay(today);
+      edited = r.segments.find((s) => s.id === second.id).edited;
+      check('БД: после второй правки исходные — самые первые', edited, { at: 222, original: { start: at('12:30'), end: at('17:00') } });
+
+      await DB.updateSegment(today, first.id, first.start, first.end, 333);
+      r = await DB.loadDay(today);
+      check('БД: сохранение без изменений не ставит «исправлено»', r.segments.find((s) => s.id === first.id).edited, null);
+
+      await DB.addSegment(today, at('18:00'), at('19:00'), 444);
+      r = await DB.loadDay(today);
+      check('БД: добавленная запись — «исправлено» без исходных',
+        r.segments.find((s) => s.start === at('18:00')).edited, { at: 444, original: null });
+      check('БД: после добавления день закончен в 19:00', [M.dayState(r.segments, r.day), r.day.closedAt], [M.FINISHED, at('19:00')]);
+
+      // Пустой день: ручная запись не должна включать тикающую паузу
+      const empty = '2030-01-10';
+      await DB.addSegment(empty, M.timeOnDate(empty, '08:00'), M.timeOnDate(empty, '16:00'), 555);
+      r = await DB.loadDay(empty);
+      check('БД: ручная запись в пустой день — день закончен', M.dayState(r.segments, r.day), M.FINISHED);
+
+      await DB.deleteSegment(empty, r.segments[0].id);
+      r = await DB.loadDay(empty);
+      check('БД: удалили единственную запись — день снова не начат', [M.dayState(r.segments, r.day), r.day.closedAt], [M.IDLE, null]);
 
       // Убрать за собой: закрыть соединение и стереть тестовую базу
       (await DB.openDb()).close();

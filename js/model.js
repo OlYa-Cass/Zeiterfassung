@@ -1,6 +1,6 @@
 // Модель рабочего дня: только «чистые» функции.
 // Они ничего не читают из базы и не трогают страницу — получают данные и возвращают результат.
-// Поэтому их легко проверять тестами (tests/model.test.html).
+// Поэтому их легко проверять тестами (tests/test.html).
 
 // Состояния дня
 export const IDLE = 'idle';         // ещё не начал
@@ -9,7 +9,49 @@ export const PAUSED = 'paused';     // на паузе
 export const FINISHED = 'finished'; // день закончен
 
 const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 const pad = (n) => String(n).padStart(2, '0');
+
+// Цель дня = недельная норма / рабочие дни. Пока по умолчанию 40 ч / 5;
+// настройки нормы появятся на этапе 4.
+export const DAY_GOAL = 8 * HOUR;
+// Дольше этого смена считается слишком длинной: таймер краснеет.
+export const LONG_SHIFT = 10 * HOUR;
+
+// Положенный перерыв: 30 мин, после 9 ч работы — 45 мин. Это полный круг внутреннего кольца.
+export function pauseRequired(work) {
+  return work > 9 * HOUR ? 45 * MINUTE : 30 * MINUTE;
+}
+
+// Подсказка о перерыве (время не вычитается, только напоминание) или null.
+export function pauseWarning(work, pause) {
+  if (work > 9 * HOUR && pause < 45 * MINUTE) {
+    return `После 9 ч работы положено 45 мин перерыва. Сейчас: ${formatDuration(pause)}.`;
+  }
+  if (work > 6 * HOUR && pause < 30 * MINUTE) {
+    return `После 6 ч работы положено 30 мин перерыва. Сейчас: ${formatDuration(pause)}.`;
+  }
+  return null;
+}
+
+// Проверка записи при правке и добавлении. Возвращает текст ошибки или null.
+// candidate: { id (null — новая запись), start, end (null — отрезок идёт сейчас) }
+export function checkSegment(segments, candidate, now) {
+  const { id, start, end } = candidate;
+  if (end !== null && end <= start) return 'Конец должен быть позже начала.';
+  if (start > now || (end !== null && end > now)) return 'Время не может быть позже текущего.';
+  const myEnd = end ?? now;
+  for (const other of sortSegments(segments)) {
+    if (other.id === id) continue;
+    const otherEnd = other.end ?? now;
+    // Два отрезка пересекаются, если каждый начинается раньше, чем кончается другой
+    if (start < otherEnd && other.start < myEnd) {
+      const until = other.end === null ? 'сейчас' : formatTime(other.end);
+      return `Пересекается с записью ${formatTime(other.start)}–${until}.`;
+    }
+  }
+  return null;
+}
 
 // Ключ дня 'ГГГГ-ММ-ДД' по МЕСТНОМУ времени телефона.
 // (toISOString() не годится: он даёт дату по Гринвичу, и после полуночи ошибся бы на день.)
@@ -105,12 +147,27 @@ export function formatClock(ms) {
   return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
 }
 
-// 6600000 мс → '1 ч 50 мин', 300000 → '5 мин' (минуты отбрасываются вниз, как у таймера)
+// 6600000 мс → '1 ч 50 мин', 3900000 → '1 ч 05 мин', 300000 → '5 мин'
+// (минуты отбрасываются вниз, как у таймера)
 export function formatDuration(ms) {
   const total = Math.max(0, Math.floor(ms / MINUTE));
   const h = Math.floor(total / 60);
   const m = total % 60;
-  return h > 0 ? `${h} ч ${m} мин` : `${m} мин`;
+  return h > 0 ? `${h} ч ${pad(m)} мин` : `${m} мин`;
+}
+
+// Всегда с часами: '8 ч 00 мин', '0 ч 25 мин' (подпись под таймером)
+export function formatHoursMinutes(ms) {
+  const total = Math.max(0, Math.floor(ms / MINUTE));
+  return `${Math.floor(total / 60)} ч ${pad(total % 60)} мин`;
+}
+
+const WEEKDAYS = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+
+// '2026-12-16' → 'Среда, 16.12.2026'
+export function formatDayTitle(date) {
+  const [y, m, d] = date.split('-').map(Number);
+  return `${WEEKDAYS[new Date(y, m - 1, d).getDay()]}, ${formatDate(date)}`;
 }
 
 // момент → '08:05'

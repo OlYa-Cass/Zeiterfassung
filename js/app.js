@@ -10,18 +10,12 @@ const $ = (id) => document.getElementById(id);
 let today = M.dateKey(Date.now());
 let segments = [];
 let day = null;
-let busy = false; // пока идёт запись в базу, новые нажатия игнорируем
+let busy = false;              // пока идёт запись в базу, новые нажатия игнорируем
+const expanded = new Set();    // id записей, у которых раскрыто «исправлено»
 
-// ---------- Показ ----------
+// ---------- Мелкие помощники ----------
 
-const STATE_LABELS = {
-  [M.IDLE]: 'Ещё не начал',
-  [M.WORKING]: 'Работаю',
-  [M.PAUSED]: 'На паузе',
-  [M.FINISHED]: 'День закончен',
-};
-
-// Маленький помощник: создать элемент с классом и текстом.
+// Создать элемент с классом и текстом.
 // textContent (а не innerHTML) — текст никогда не станет кодом.
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -30,36 +24,122 @@ function el(tag, className, text) {
   return node;
 }
 
-// Всё, что меняется каждую секунду: таймеры и длительности.
+// Значок из набора в index.html: <svg class="icon"><use href="#i-play"/></svg>
+const SVG = 'http://www.w3.org/2000/svg';
+function icon(name) {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(SVG, 'use');
+  use.setAttribute('href', `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
+// Длина дуги кольца в процентах (0…100). При нуле дугу прячем.
+function setRing(ring, fraction) {
+  const p = Math.min(1, Math.max(0, fraction)) * 100;
+  ring.style.strokeDasharray = `${p} 100`;
+  ring.classList.toggle('ring-empty', p === 0);
+}
+
+const timeRange = (start, end) => `${M.formatTime(start)}–${end === null ? 'сейчас' : M.formatTime(end)}`;
+
+// ---------- Показ: то, что меняется каждую секунду ----------
+
 function renderNumbers() {
   const now = Date.now();
   const state = M.dayState(segments, day);
   const { work, pause } = M.dayTotals(segments, day, now);
-  $('work').textContent = M.formatClock(work);
-  $('work').classList.toggle('frozen', state === M.PAUSED);
-  $('pause').textContent = M.formatClock(pause);
-  $('state').textContent = STATE_LABELS[state];
-  renderEntries(now);
+
+  const clock = $('clock');
+  clock.textContent = M.formatClock(work);
+  clock.classList.toggle('clock-frozen', state === M.PAUSED);
+  clock.classList.toggle('clock-long', work > M.LONG_SHIFT);
+
+  $('goal').textContent = work < M.DAY_GOAL
+    ? `цель ${M.formatHoursMinutes(M.DAY_GOAL)}`
+    : `+${M.formatHoursMinutes(work - M.DAY_GOAL)} сверх цели`;
+
+  // Набранное кольцо остаётся полным, время идёт дальше
+  setRing($('ring-work'), work / M.DAY_GOAL);
+  setRing($('ring-pause'), pause / M.pauseRequired(work));
+
+  $('work-sum').textContent = M.formatDuration(work);
+  $('pause-sum').textContent = M.formatDuration(pause);
+
+  // Подсказку о перерыве показываем, пока день идёт
+  const warning = state === M.WORKING || state === M.PAUSED ? M.pauseWarning(work, pause) : null;
+  $('warning').textContent = warning || '';
+
+  updateEntries(now);
 }
 
-function renderEntries(now) {
-  const list = $('entries');
-  const entries = M.dayEntries(segments, day, now);
-  list.replaceChildren(...entries.map((e) => {
-    const li = el('li', e.type);
-    const row = el('div', 'entry-row');
-    const until = e.end === null ? 'сейчас' : M.formatTime(e.end);
-    row.append(
-      el('span', 'entry-time', `${M.formatTime(e.start)}–${until}`),
-      el('span', 'entry-what', e.type === 'work' ? 'Рабочее время' : 'Перерыв'),
-      el('span', 'entry-dur', M.formatDuration(e.duration)),
-    );
-    li.append(row);
-    if (e.segment && e.segment.edited) li.append(el('span', 'edited', 'исправлено'));
-    return li;
-  }));
-  $('no-entries').hidden = entries.length > 0;
+// ---------- Записи за день ----------
+
+// Строку списка строим один раз, а каждую секунду меняем только текст в ней.
+function entryItem(entry, index) {
+  const li = el('li', `entry entry-${entry.type}`);
+  const what = el('span', 'entry-what', entry.type === 'work' ? 'Рабочее время' : 'Перерыв');
+  li.append(el('span', 'entry-num', String(index + 1)), what);
+  li.append(el('span', 'entry-dur', M.formatDuration(entry.duration)));
+
+  if (entry.type === 'work') {
+    const edit = el('button', 'icon-btn entry-edit');
+    edit.type = 'button';
+    edit.setAttribute('aria-label', `Изменить запись ${timeRange(entry.start, entry.end)}`);
+    edit.append(icon('pencil'));
+    edit.addEventListener('click', () => openEditor(entry.segment));
+    li.append(edit);
+  }
+
+  const time = el('span', 'entry-time', timeRange(entry.start, entry.end));
+  li.append(time);
+
+  const seg = entry.segment;
+  if (seg && seg.edited) {
+    const badge = el('button', 'edited', 'исправлено');
+    badge.type = 'button';
+    badge.setAttribute('aria-expanded', String(expanded.has(seg.id)));
+    badge.addEventListener('click', () => {
+      if (expanded.has(seg.id)) expanded.delete(seg.id); else expanded.add(seg.id);
+      renderEntries();
+    });
+    time.append(badge);
+    if (expanded.has(seg.id)) li.append(el('p', 'edited-detail', editedText(seg.edited)));
+  }
+  return li;
 }
+
+// «Исправлено 16.12.2026 в 01:10. Было: 08:00–09:45»
+function editedText(edited) {
+  const when = `Исправлено ${M.formatDate(M.dateKey(edited.at))} в ${M.formatTime(edited.at)}.`;
+  if (!edited.original) return `${when} Добавлено вручную.`;
+  const { start, end } = edited.original;
+  return `${when} Было: ${M.formatTime(start)}–${end === null ? 'не закрыто' : M.formatTime(end)}.`;
+}
+
+let shownEntries = []; // что сейчас нарисовано: чтобы понять, хватит ли обновить текст
+
+function renderEntries() {
+  const entries = M.dayEntries(segments, day, Date.now());
+  $('entries').replaceChildren(...entries.map(entryItem));
+  $('no-entries').hidden = entries.length > 0;
+  shownEntries = entries;
+}
+
+function updateEntries(now) {
+  const entries = M.dayEntries(segments, day, now);
+  const same = entries.length === shownEntries.length &&
+    entries.every((e, i) => e.type === shownEntries[i].type && (e.end === null) === (shownEntries[i].end === null));
+  if (!same) { renderEntries(); return; }
+  const items = $('entries').children;
+  entries.forEach((e, i) => {
+    items[i].querySelector('.entry-dur').textContent = M.formatDuration(e.duration);
+  });
+}
+
+// ---------- Кнопки ----------
 
 // Кнопки строим заново только при смене состояния, не каждую секунду,
 // иначе удержание «Стоп» сбрасывалось бы.
@@ -67,19 +147,20 @@ function renderButtons() {
   const box = $('buttons');
   const state = M.dayState(segments, day);
   if (state === M.IDLE || state === M.FINISHED) {
-    box.replaceChildren(button('▶ Старт', 'btn btn-orange btn-wide', () => DB.startSegment(today, Date.now())));
+    box.replaceChildren(button('play', 'Старт', 'btn btn-orange btn-wide', () => DB.startSegment(today, Date.now())));
   } else {
-    const stop = holdButton('■ Стоп', 'btn btn-orange btn-hold', () => DB.closeDay(today, Date.now()));
+    const stop = holdButton('stop', 'Стоп', 'btn btn-orange btn-hold', () => DB.closeDay(today, Date.now()));
     const second = state === M.WORKING
-      ? button('☕ Пауза', 'btn btn-outline', () => DB.pauseSegment(today, Date.now()))
-      : button('☕ Закончить паузу', 'btn btn-graphite', () => DB.startSegment(today, Date.now()));
+      ? button('cup', 'Пауза', 'btn btn-outline', () => DB.pauseSegment(today, Date.now()))
+      : button('cup', 'Закончить паузу', 'btn btn-graphite', () => DB.startSegment(today, Date.now()));
     box.replaceChildren(stop, second);
   }
 }
 
 function render() {
-  $('today').textContent = `Сегодня, ${M.formatDate(today)}`;
+  $('title').textContent = M.formatDayTitle(today);
   renderButtons();
+  renderEntries();
   renderNumbers();
 }
 
@@ -105,19 +186,20 @@ async function act(action) {
   }
 }
 
-function button(text, className, action) {
-  const b = el('button', className, text);
+function button(iconName, text, className, action) {
+  const b = el('button', className);
   b.type = 'button';
+  b.append(icon(iconName), el('span', null, text));
   b.addEventListener('click', () => act(action));
   return b;
 }
 
 // Кнопка, которая срабатывает только после удержания HOLD_MS.
 // Защита от случайного нажатия в кармане или на ходу.
-function holdButton(text, className, action) {
+function holdButton(iconName, text, className, action) {
   const b = el('button', className);
   b.type = 'button';
-  b.append(el('span', null, text));
+  b.append(icon(iconName), el('span', null, text));
   let timer = null;
 
   const cancel = () => {
@@ -144,6 +226,98 @@ function holdButton(text, className, action) {
   b.addEventListener('contextmenu', (e) => e.preventDefault()); // меню долгого нажатия Android
   return b;
 }
+
+// ---------- Правка и добавление записи ----------
+
+let editing = null; // отрезок, который правим; null — новая запись
+
+// Время из поля ввода → момент. Если минуты не менялись, оставляем исходный момент
+// с секундами: иначе простое «Сохранить» без изменений срезало бы секунды и ставило «исправлено».
+function readTime(input, previous) {
+  if (!input.value) return undefined;
+  if (previous != null && input.value === M.formatTime(previous)) return previous;
+  return M.timeOnDate(today, input.value);
+}
+
+function openEditor(segment) {
+  editing = segment;
+  const running = segment !== null && segment.end === null;
+  $('editor-title').textContent = segment ? 'Изменить запись' : 'Новая запись';
+  $('ed-start').value = segment ? M.formatTime(segment.start) : '';
+  $('ed-end').value = segment && !running ? M.formatTime(segment.end) : '';
+  // У идущего отрезка можно поправить только начало: конец — это «сейчас»
+  $('ed-end-field').hidden = running;
+  $('ed-running').hidden = !running;
+  $('ed-error').textContent = '';
+  const del = $('ed-delete');
+  del.hidden = segment === null;
+  del.classList.remove('armed');
+  del.textContent = 'Удалить запись';
+  $('editor').showModal();
+}
+
+async function saveEditor(event) {
+  event.preventDefault();
+  const running = editing !== null && editing.end === null;
+  const start = readTime($('ed-start'), editing && editing.start);
+  const end = running ? null : readTime($('ed-end'), editing && editing.end);
+  if (start === undefined || end === undefined) {
+    $('ed-error').textContent = running ? 'Укажи время начала.' : 'Укажи начало и конец.';
+    return;
+  }
+  const now = Date.now();
+  const problem = M.checkSegment(segments, { id: editing ? editing.id : null, start, end }, now);
+  if (problem) {
+    $('ed-error').textContent = problem;
+    return;
+  }
+  try {
+    if (editing) await DB.updateSegment(today, editing.id, start, end, now);
+    else await DB.addSegment(today, start, end, now);
+    $('editor').close();
+    await refresh();
+  } catch (error) {
+    console.error(error);
+    $('ed-error').textContent = 'Не удалось сохранить. Попробуй ещё раз.';
+  }
+}
+
+// Удаление в два нажатия: первое спрашивает, второе удаляет.
+async function deleteFromEditor() {
+  const del = $('ed-delete');
+  if (!del.classList.contains('armed')) {
+    del.classList.add('armed');
+    del.textContent = 'Точно удалить? Нажми ещё раз';
+    return;
+  }
+  try {
+    await DB.deleteSegment(today, editing.id);
+    expanded.delete(editing.id);
+    $('editor').close();
+    await refresh();
+  } catch (error) {
+    console.error(error);
+    $('ed-error').textContent = 'Не удалось удалить. Попробуй ещё раз.';
+  }
+}
+
+$('editor-form').addEventListener('submit', saveEditor);
+$('ed-cancel').addEventListener('click', () => $('editor').close());
+$('ed-delete').addEventListener('click', deleteFromEditor);
+$('add').addEventListener('click', () => openEditor(null));
+// Нажатие на затемнённый фон вокруг панели закрывает её
+$('editor').addEventListener('click', (event) => {
+  if (event.target === $('editor')) $('editor').close();
+});
+
+// ---------- Заглушки до этапа 4 ----------
+
+function soon(title) {
+  $('soon-title').textContent = title;
+  $('soon').showModal();
+}
+$('tab-stats').addEventListener('click', () => soon('Статистика'));
+$('settings').addEventListener('click', () => soon('Настройки'));
 
 // ---------- Незакрытая смена ----------
 
@@ -173,6 +347,10 @@ function askClosingTime(date, daySegments) {
   return new Promise((resolve) => {
     form.onsubmit = async (event) => {
       event.preventDefault();
+      if (!input.value) {
+        $('unclosed-error').textContent = 'Укажи время окончания.';
+        return;
+      }
       const ts = M.timeOnDate(date, input.value);
       const problem = M.checkClosingTime(daySegments, ts);
       if (problem) {
@@ -211,7 +389,9 @@ let refreshing = null;
 function refresh() {
   if (!refreshing) {
     refreshing = (async () => {
-      today = M.dateKey(Date.now());
+      const newDay = M.dateKey(Date.now());
+      if (newDay !== today) expanded.clear();
+      today = newDay;
       await checkUnclosed();
       ({ segments, day } = await DB.loadDay(today));
       render();
@@ -241,7 +421,7 @@ refresh();
 // Установленному приложению Chrome обычно разрешает это без вопросов.
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 
-// ---------- Service Worker (этап 1) ----------
+// ---------- Service Worker ----------
 
 // Спрашиваем у активного Service Worker номер версии.
 // MessageChannel — «труба» с двумя концами: один отдаём SW, на другом ждём ответ.

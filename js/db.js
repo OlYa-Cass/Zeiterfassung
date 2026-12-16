@@ -130,6 +130,60 @@ export function pauseSegment(date, now) {
   return transaction(['segments'], 'readwrite', (tx) => closeOpenSegment(tx, date, now, null));
 }
 
+// ---- Правка записей (этап 3) ----
+
+// Общая обёртка для правки, добавления и удаления: после изменения отрезков
+// согласуем момент закрытия дня (closedAt).
+// Если день был «не начат» или «закончен», он и после правки закончен,
+// а конец дня = конец последней записи. Иначе ручная запись в пустой день
+// включила бы «паузу», которая тикает до сих пор.
+function changeDay(date, change) {
+  return transaction(['segments', 'days'], 'readwrite', async (tx) => {
+    const store = tx.objectStore('segments');
+    const days = tx.objectStore('days');
+    const before = await done(store.index('byDate').getAll(date));
+    const day = (await done(days.get(date))) || emptyDay(date);
+    const wasClosed = before.length === 0 || day.closedAt !== null;
+
+    await change(store, before);
+
+    const after = await done(store.index('byDate').getAll(date));
+    if (after.length === 0) {
+      day.closedAt = null; // всё удалено — день снова «не начат»
+    } else if (wasClosed && after.every((s) => s.end !== null)) {
+      day.closedAt = Math.max(...after.map((s) => s.end));
+    }
+    await done(days.put(day));
+  });
+}
+
+// Исправить отрезок. Исходные значения запоминаются при ПЕРВОЙ правке и дальше не меняются.
+// У записи, добавленной вручную, исходных значений нет (original: null).
+export function updateSegment(date, id, start, end, now) {
+  return changeDay(date, async (store, segments) => {
+    const seg = segments.find((s) => s.id === id);
+    if (!seg || (seg.start === start && seg.end === end)) return; // ничего не изменилось
+    const original = seg.edited ? seg.edited.original : { start: seg.start, end: seg.end };
+    seg.start = start;
+    seg.end = end;
+    seg.edited = { at: now, original };
+    await done(store.put(seg));
+  });
+}
+
+// «+ Добавить запись»: готовый рабочий отрезок, сразу с пометкой «исправлено».
+export function addSegment(date, start, end, now) {
+  return changeDay(date, async (store) => {
+    await done(store.add({ date, start, end, project: null, edited: { at: now, original: null } }));
+  });
+}
+
+export function deleteSegment(date, id) {
+  return changeDay(date, async (store) => {
+    await done(store.delete(id));
+  });
+}
+
 // «Стоп» (и ответ на «Во сколько ты закончил?»): отрезок закрыт, день закрыт.
 // editedAt задан — время введено вручную, отрезок получает пометку «исправлено».
 export function closeDay(date, at, editedAt = null) {
