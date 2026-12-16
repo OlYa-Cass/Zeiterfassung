@@ -220,13 +220,17 @@ export function dumpAll() {
 // Дата последней копии — свойство этого телефона, она из копии не берётся и не стирается.
 export function replaceAll(dump) {
   return transaction(ALL_STORES, 'readwrite', async (tx) => {
-    const lastBackup = await done(tx.objectStore('settings').get('lastBackup'));
+    const old = await done(tx.objectStore('settings').get('lastBackup'));
     for (const name of ALL_STORES) {
       const store = tx.objectStore(name);
       await done(store.clear());
       for (const record of dump[name]) await done(store.put(record));
     }
-    if (lastBackup) await done(tx.objectStore('settings').put(lastBackup));
+    // Дата последней копии — более поздняя из двух: с телефона или дата самой копии.
+    // Данные только что взяты из этой копии, значит, на момент её создания они сохранены
+    // (иначе после «Удалить все данные» + восстановления сразу висело бы «копия не делалась N дней»).
+    const lastBackup = Math.max(old ? old.value : 0, dump.createdAt || 0);
+    if (lastBackup) await done(tx.objectStore('settings').put({ key: 'lastBackup', value: lastBackup }));
   });
 }
 

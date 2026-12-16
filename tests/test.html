@@ -485,8 +485,14 @@
       check('восстановление: лишняя запись исчезла', after.segmentsByDate['2030-03-01'], undefined);
       check('восстановление: записи, дни и недели как в копии',
         [after.segmentsByDate, after.daysByDate, after.weeks], [before.segmentsByDate, before.daysByDate, before.weeks]);
-      check('восстановление: настройки из копии, дата копии — с телефона',
-        after.settings, { ...before.settings, lastBackup: 333 });
+      check('восстановление: настройки из копии, дата последней копии — более поздняя из двух',
+        after.settings, { ...before.settings, lastBackup: Math.max(333, parsed.backup.createdAt) });
+      await DB.saveSetting('lastBackup', parsed.backup.createdAt + 5000);
+      await DB.replaceAll(parsed.backup);
+      check('восстановление: дата копии с телефона остаётся, если она новее', (await DB.loadEverything()).settings.lastBackup, parsed.backup.createdAt + 5000);
+      await DB.wipeAll();
+      await DB.replaceAll(parsed.backup);
+      check('восстановление после «Удалить все данные»: дата последней копии = дата файла', (await DB.loadEverything()).settings.lastBackup, parsed.backup.createdAt);
       await DB.startSegment('2030-03-02', M.timeOnDate('2030-03-02', '08:00'));
       const ids = Object.values((await DB.loadEverything()).segmentsByDate).flat().map((s) => s.id);
       check('восстановление: новые записи получают новые номера', new Set(ids).size, ids.length);
